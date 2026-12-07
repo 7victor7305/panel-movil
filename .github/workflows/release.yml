@@ -18,14 +18,14 @@ jobs:
     name: App de Android (.apk)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
@@ -58,7 +58,7 @@ jobs:
           test -f "dist/PanelMovil-$VERSION.apk" || { echo "::error::El APK ha salido sin firmar."; exit 1; }
           cp "dist/PanelMovil-$VERSION.apk" dist/PanelMovil.apk
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: apk
           path: dist/PanelMovil*.apk
@@ -69,9 +69,9 @@ jobs:
     needs: android
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 25 # el .exe se fabrica con "node --build-sea", que necesita Node 25 o más nuevo
           cache: npm
@@ -89,7 +89,7 @@ jobs:
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
 
       - name: Traer el APK (va dentro del instalador)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: apk
           path: dist
@@ -101,7 +101,7 @@ jobs:
           VERSION=$(node -p "require('./package.json').version")
           cp "dist/PanelMovil-Setup-$VERSION.exe" dist/PanelMovil-Setup.exe
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: exe
           path: dist/PanelMovil-Setup*.exe
@@ -113,7 +113,7 @@ jobs:
     needs: [android, windows]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
