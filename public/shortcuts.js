@@ -353,7 +353,8 @@
     if (!name) return void (edError.textContent = 'Ponle un nombre al acceso.');
     if (!target) return void (edError.textContent = draft.type === 'url' ? 'Escribe la dirección de la página.' : 'Elige qué se abre en el portátil.');
     const entry = { id: editingId || newId(), name, type: draft.type, target, icon: draft.icon, color: draft.color };
-    const list = editingId ? items.map((i) => (i.id === editingId ? entry : i)) : [...items, entry];
+    // Si mientras tanto lo quitaron desde el ordenador, gana este último cambio: vuelve a la lista
+    const list = items.some((i) => i.id === entry.id) ? items.map((i) => (i.id === entry.id ? entry : i)) : [...items, entry];
     pendingSave = true;
     $('edSave').disabled = true;
     if (!saveItems(list)) { pendingSave = false; $('edSave').disabled = false; edError.textContent = 'Sin conexión con el portátil.'; }

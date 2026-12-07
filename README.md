@@ -9,7 +9,7 @@ Web: **https://7victor7305.github.io/panel-movil/** · Todas las versiones: [Rel
 
 ## Qué hace
 
-- **Accesos rápidos**: botones grandes para abrir carpetas, programas, páginas web o archivos del ordenador. Se crean, se cambian, se reordenan y se quitan desde el propio móvil.
+- **Accesos rápidos**: botones grandes para abrir carpetas, programas, páginas web o archivos del ordenador. Se crean, se cambian, se reordenan y se quitan desde el propio móvil o desde la ventana del ordenador: es la misma lista y los cambios llegan al momento.
 - **Música**: lo que suena (Spotify, YouTube, cualquier reproductor) con carátula, pausa, anterior, siguiente, posición, volumen del ordenador y volumen de la app que suena.
 - **Vincular en un momento**: en el ordenador pulsas «Vincular móvil» y eliges un **código QR** o un **enlace** para enviarte por WhatsApp o por correo.
 - **Varios ordenadores** en el mismo móvil («Mis ordenadores»).

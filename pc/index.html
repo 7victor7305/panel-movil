@@ -24,7 +24,12 @@
       <button class="btn" id="dismiss">Entendido</button>
     </div>
 
-    <main class="pc__cols">
+    <nav class="pc__tabs" role="tablist" aria-label="Secciones">
+      <button type="button" class="pc__tab pc__tab--phones" role="tab" id="tabPhones" data-tab="phones" aria-controls="viewPhones" aria-selected="true">Móviles</button>
+      <button type="button" class="pc__tab pc__tab--shortcuts" role="tab" id="tabShortcuts" data-tab="shortcuts" aria-controls="viewShortcuts" aria-selected="false" tabindex="-1">Accesos</button>
+    </nav>
+
+    <main class="pc__cols" id="viewPhones" role="tabpanel" aria-labelledby="tabPhones">
       <section class="pc__card pc__card--qr" aria-labelledby="hQr">
         <h2 id="hQr">Vincular un móvil</h2>
 
@@ -80,7 +85,97 @@
         <p class="devs__empty" id="empty" hidden>Todavía no hay ninguno. Pulsa «Vincular móvil» para añadir el primero.</p>
       </section>
     </main>
+
+    <!-- Accesos rápidos: a la izquierda como se ven en el móvil, a la derecha el editor -->
+    <main class="ac" id="viewShortcuts" role="tabpanel" aria-labelledby="tabShortcuts" hidden>
+      <section class="ac__phone" aria-labelledby="hAc">
+        <header class="ac__phonehead">
+          <h2 id="hAc">Accesos rápidos</h2>
+          <button type="button" class="btn btn--main ac__new" id="acNew">Nuevo acceso</button>
+        </header>
+        <div class="ac__scroll" id="acScroll">
+          <div class="grid" id="acGrid"></div>
+          <p class="sc__empty" id="acEmpty" hidden>Aún no tienes accesos. Pulsa «Nuevo acceso».</p>
+        </div>
+        <p class="ac__hint">Así se ve en el móvil. Arrastra para cambiar el orden (o Ctrl + flechas).</p>
+      </section>
+
+      <section class="pc__card ac__editor" aria-live="polite">
+        <div id="acIdle">
+          <h2>Edita desde aquí</h2>
+          <p class="pc__lead">Haz clic en un acceso para cambiarlo, o crea uno nuevo. Los cambios llegan <b>al momento</b> a tus móviles.</p>
+        </div>
+
+        <form id="acForm" autocomplete="off" novalidate hidden>
+          <h2 id="acTitle">Nuevo acceso</h2>
+          <p class="ac__note" id="acNote" role="status" hidden></p>
+
+          <label class="field">
+            <span class="field__label">Nombre</span>
+            <input id="acName" type="text" maxlength="30" placeholder="Por ejemplo: Descargas">
+          </label>
+
+          <div class="field">
+            <span class="field__label">Qué abre</span>
+            <div class="seg ac__types" id="acType" role="radiogroup" aria-label="Qué abre">
+              <button type="button" role="radio" data-v="folder">Carpeta</button>
+              <button type="button" role="radio" data-v="program">Programa</button>
+              <button type="button" role="radio" data-v="url">Página web</button>
+              <button type="button" role="radio" data-v="file">Archivo</button>
+            </div>
+          </div>
+
+          <div class="field" id="acTargetPath">
+            <span class="field__label" id="acTargetLabel">Carpeta</span>
+            <p class="ac__path" id="acPath"></p>
+            <div class="ac__pickers">
+              <button type="button" class="btn ac__small" id="acApps" hidden>Aplicaciones instaladas</button>
+              <button type="button" class="btn ac__small" id="acBrowse">Examinar…</button>
+            </div>
+          </div>
+          <label class="field" id="acTargetUrl" hidden>
+            <span class="field__label">Dirección de la página</span>
+            <input id="acUrl" type="url" spellcheck="false" placeholder="youtube.com">
+          </label>
+
+          <div class="field">
+            <span class="field__label">Icono</span>
+            <div class="icons ac__icons" id="acIcons" role="radiogroup" aria-label="Icono"></div>
+          </div>
+          <div class="field">
+            <span class="field__label">Color</span>
+            <div class="colors ac__colors" id="acColors" role="radiogroup" aria-label="Color"></div>
+          </div>
+
+          <div class="ac__bar">
+          <p class="form__error" id="acError" role="alert"></p>
+          <div class="ac__actions">
+            <button type="submit" class="btn btn--main" id="acSave">Guardar</button>
+            <button type="button" class="btn" id="acTest">Probar</button>
+            <button type="button" class="btn" id="acCancel">Cerrar</button>
+            <button type="button" class="btn btn--danger" id="acDelete">Quitar</button>
+          </div>
+          </div>
+          <p class="ac__foot">«Quitar» solo quita el botón: no borra nada de tu ordenador.</p>
+        </form>
+      </section>
+    </main>
   </div>
+
+  <dialog class="ac__apps" id="appsDialog" aria-labelledby="hApps">
+    <header>
+      <h2 id="hApps">Aplicaciones instaladas</h2>
+      <button type="button" class="btn ac__small" id="appsClose">Cerrar</button>
+    </header>
+    <input type="text" id="appsSearch" placeholder="Buscar…" aria-label="Buscar aplicación" spellcheck="false">
+    <p class="picker__msg" id="appsMsg" role="status"></p>
+    <div class="ac__applist" id="appsList"></div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/icons.js"></script>
   <script src="/pc/pc.js"></script>
+  <script src="/pc/accesos.js"></script>
 </body>
 </html>
