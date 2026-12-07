@@ -1,0 +1,31 @@
+{
+  "name": "panel-movil",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Usa tu móvil como panel de control de tu ordenador Windows",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/7victor7305/panel-movil.git"
+  },
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build:win": "node tools/build-win.js",
+    "icons": "node tools/make-icons.js",
+    "build:apk": "node tools/build-apk.js"
+  },
+  "dependencies": {
+    "jsqr": "^1.4.0",
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/cli": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
+    "esbuild": "^0.28.2",
+    "rcedit": "^5.0.2"
+  }
+}

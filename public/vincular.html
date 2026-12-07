@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1030">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <title>Vincular · Panel Móvil</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="vinc">
+    <p class="top__sub">Panel Móvil</p>
+    <h1>Vincular<br>tu móvil</h1>
+
+    <!-- Enlace roto o incompleto -->
+    <section id="vBad" hidden>
+      <p class="vinc__lead">Este enlace está incompleto. Pulsa «Vincular móvil» en el ordenador y crea otro.</p>
+    </section>
+
+    <!-- Android: primero se intenta abrir la app -->
+    <section id="vOpen" hidden>
+      <p class="vinc__lead">Abriendo la app Panel Móvil…</p>
+      <a class="bigbtn" id="vOpenBtn">Abrir la app</a>
+      <button class="btn vinc__alt" type="button" id="vNoApp">No tengo la app</button>
+    </section>
+
+    <!-- Android sin la app: descargarla desde el ordenador -->
+    <section id="vInstall" hidden>
+      <p class="vinc__lead">Instala la app desde este ordenador. Son tres pasos y no hace falta internet.</p>
+      <ol class="vinc__steps">
+        <li>
+          <b>Descarga la app</b>
+          <a class="btn btn--main vinc__do" id="vDownload" href="/descargar/PanelMovil.apk" download>Descargar Panel Móvil</a>
+          <span class="vinc__small" id="vNoApk" hidden>Este ordenador todavía no tiene la app para repartir. Usa el navegador (abajo).</span>
+        </li>
+        <li>
+          <b>Ábrela e instálala</b>
+          <span class="vinc__small">Toca el archivo descargado. Si el móvil lo pide, pulsa <b>Ajustes</b> y activa <b>«Permitir de esta fuente»</b>. Si sale un aviso de Play Protect: <b>Más detalles › Instalar de todas formas</b>.</span>
+        </li>
+        <li>
+          <b>Vuelve aquí y vincula</b>
+          <a class="btn btn--main vinc__do" id="vDone">Ya la tengo: vincular</a>
+        </li>
+      </ol>
+    </section>
+
+    <!-- iPhone u ordenador: no hay app, pero vale el navegador -->
+    <section id="vOther" hidden>
+      <p class="vinc__lead">La app es para móviles Android. Desde este navegador también puedes usar Panel Móvil.</p>
+    </section>
+
+    <section class="vinc__web" id="vWeb" hidden>
+      <p class="vinc__small" id="vWebText">¿Prefieres no instalar nada?</p>
+      <a class="btn vinc__alt" id="vWebBtn">Usar en el navegador</a>
+    </section>
+
+    <p class="hint vinc__hint">El móvil tiene que estar en la misma WiFi que el ordenador. El enlace sirve una sola vez.</p>
+  </main>
+  <script src="/vincular.js"></script>
+</body>
+</html>

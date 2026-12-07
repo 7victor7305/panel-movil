@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Panel Móvil</string>
+    <string name="title_activity_main">Panel Móvil</string>
+    <string name="package_name">es.panelmovil.app</string>
+    <string name="custom_url_scheme">es.panelmovil.app</string>
+</resources>

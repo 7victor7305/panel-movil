@@ -1,0 +1,456 @@
+// Servidor del panel de control: se ejecuta en el ordenador Windows.
+// - Sirve la web (carpeta "public") al móvil.
+// - Habla con el móvil por WebSocket.
+// - Solo deja pasar a los móviles emparejados con el código QR.
+// - Tiene una ventana propia (carpeta "pc") que solo se puede abrir desde este ordenador.
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { spawn } = require('child_process');
+const { WebSocketServer } = require('ws');
+const QRCode = require('qrcode');
+const system = require('./lib/system');
+const browser = require('./lib/browse');
+const shortcuts = require('./lib/shortcuts');
+const media = require('./lib/media');
+const pairing = require('./lib/pairing');
+const network = require('./lib/network');
+const tray = require('./lib/tray');
+const { PACKAGED, APP_DIR, DATA_DIR } = require('./lib/paths');
+const { version: VERSION } = require('./package.json');
+
+const PORT = Number(process.env.PORT) || 3000;
+const PUBLIC_DIR = path.join(APP_DIR, 'public');
+const PC_DIR = path.join(APP_DIR, 'pc');
+const BACKGROUND = process.argv.includes('--background'); // al arrancar con Windows: sin abrir la ventana
+
+// La app instalada no tiene consola: los mensajes van a un archivo, por si hay que averiguar un problema.
+if (PACKAGED) {
+  const LOG = path.join(DATA_DIR, 'panel.log');
+  try { if (fs.statSync(LOG).size > 1024 * 1024) fs.renameSync(LOG, LOG + '.old'); } catch { /* aún no existe */ }
+  const write = (...a) => { try { fs.appendFileSync(LOG, `[${new Date().toISOString()}] ${a.join(' ')}\n`); } catch { /* nada */ } };
+  console.log = console.error = write;
+  process.on('uncaughtException', (err) => { write('Error inesperado:', err && err.stack); process.exit(1); });
+}
+const MDNS = process.env.NO_MDNS ? null : network.localName();
+
+let ip = null;              // dirección actual en la red
+let addressChanged = false; // para avisar en la ventana del ordenador
+let lastPaired = null;      // nombre del último móvil emparejado
+
+// La ventana del ordenador solo se atiende si la petición sale de este mismo ordenador
+function isLocalRequest(req) {
+  const from = req.socket.remoteAddress;
+  const host = req.headers.host;
+  return (from === '127.0.0.1' || from === '::1' || from === '::ffff:127.0.0.1')
+    && (host === `localhost:${PORT}` || host === `127.0.0.1:${PORT}`);
+}
+
+// ---------- Servidor web (archivos estáticos) ----------
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.woff2': 'font/woff2',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.apk': 'application/vnd.android.package-archive',
+};
+
+// La app de Android que reparte este ordenador: junto al programa instalado, o la recién fabricada en dist/
+function apkPath() {
+  return [path.join(APP_DIR, 'PanelMovil.apk'), path.join(APP_DIR, 'dist', `PanelMovil-${VERSION}.apk`)]
+    .find((p) => fs.existsSync(p)) || null;
+}
+
+const server = http.createServer((req, res) => {
+  let urlPath;
+  try {
+    urlPath = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  } catch {
+    res.writeHead(400).end('Petición no válida');
+    return;
+  }
+  if (urlPath === '/') urlPath = '/index.html';
+  if (urlPath === '/vincular') urlPath = '/vincular.html';
+
+  // "¿Quién eres?": la app lo pregunta por la WiFi para reencontrar este ordenador si cambia de dirección.
+  // Solo dice su identificador (el mismo que da el WebSocket a cualquiera); entrar sigue exigiendo la clave.
+  if (urlPath === '/hola') {
+    res.writeHead(200, {
+      'Content-Type': MIME['.json'],
+      'Access-Control-Allow-Origin': '*',
+      'Cache-Control': 'no-store',
+    }).end(JSON.stringify({ app: 'panel-movil', id: pairing.computerId }));
+    return;
+  }
+
+  // Descarga de la app de Android desde el propio ordenador (sin internet)
+  if (urlPath === '/descargar/PanelMovil.apk') {
+    const apk = apkPath();
+    if (!apk) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Este ordenador no tiene la app de Android.');
+      return;
+    }
+    const size = fs.statSync(apk).size;
+    res.writeHead(200, {
+      'Content-Type': MIME['.apk'],
+      'Content-Length': size,
+      'Content-Disposition': `attachment; filename="PanelMovil-${VERSION}.apk"`,
+      'Cache-Control': 'no-cache',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    if (req.method === 'HEAD') return res.end();
+    console.log(`  ↓ App de Android descargada (${cleanIp(req.socket.remoteAddress)})`);
+    fs.createReadStream(apk).pipe(res);
+    return;
+  }
+
+  let root = PUBLIC_DIR;
+  if (urlPath === '/pc') {
+    res.writeHead(302, { Location: '/pc/' }).end();
+    return;
+  }
+  if (urlPath.startsWith('/pc/')) {
+    if (!isLocalRequest(req)) {
+      res.writeHead(403).end('Prohibido');
+      return;
+    }
+    root = PC_DIR;
+    urlPath = urlPath.slice(3) === '/' ? '/index.html' : urlPath.slice(3);
+  }
+
+  const filePath = path.join(root, path.normalize(urlPath));
+  if (!filePath.startsWith(root + path.sep)) {
+    res.writeHead(403).end('Prohibido');
+    return;
+  }
+  fs.readFile(filePath, (err, data) => {
+    if (err) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('No encontrado');
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream',
+      'Cache-Control': 'no-cache',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.end(data);
+  });
+});
+
+// ---------- WebSocket ----------
+const wss = new WebSocketServer({ noServer: true, maxPayload: 128 * 1024 });   // móviles
+const pcWss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 });   // ventana del ordenador
+
+server.on('upgrade', (req, socket, head) => {
+  const target = req.url === '/ws' ? wss
+    : req.url === '/pc-ws' && isLocalRequest(req)
+      // ...y además desde nuestra ventana, no desde otra web abierta en este ordenador
+      && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(req.headers.origin || '')
+      && new URL(req.headers.origin).port === String(PORT) ? pcWss : null;
+  if (!target) return socket.destroy();
+  target.handleUpgrade(req, socket, head, (ws) => target.emit('connection', ws, req));
+});
+
+function send(ws, obj) {
+  if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(obj));
+}
+
+function playBeepOnLaptop() {
+  // Sonido de Windows para que notes en el portátil que el botón ha funcionado.
+  const p = spawn(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-Command',
+     '[System.Media.SystemSounds]::Asterisk.Play(); Start-Sleep -Milliseconds 900'],
+    { windowsHide: true, stdio: 'ignore' }
+  );
+  p.on('error', () => {});
+}
+
+function cleanIp(ip) {
+  return (ip || '').replace(/^::ffff:/, '');
+}
+
+// ---------- Accesos rápidos y navegador de carpetas (solo para móviles ya identificados) ----------
+async function broadcastShortcuts() {
+  const items = await shortcuts.listWithStatus();
+  for (const c of wss.clients) if (c.authed) send(c, { type: 'shortcuts', items });
+}
+
+// ---------- Música: solo trabaja mientras algún móvil mira esa pantalla ----------
+function mediaSubscribers() {
+  return [...wss.clients].filter((c) => c.authed && c.mediaSub && c.readyState === c.OPEN);
+}
+function updateMediaActive() { media.setActive(mediaSubscribers().length > 0); }
+media.on('state', (st) => { for (const c of mediaSubscribers()) send(c, { type: 'media', ...st }); });
+media.on('cover', (cv) => {
+  for (const c of mediaSubscribers()) send(c, { type: 'media_cover', key: cv.key, mime: cv.mime, data: cv.data });
+});
+
+async function handleAuthed(ws, msg, ip) {
+  switch (msg.type) {
+    case 'media_sub': {
+      ws.mediaSub = true;
+      updateMediaActive();
+      const snap = media.snapshot();
+      if (snap) {
+        send(ws, { type: 'media', ...snap.state });
+        if (snap.cover) send(ws, { type: 'media_cover', key: snap.cover.key, mime: snap.cover.mime, data: snap.cover.data });
+      }
+      media.refresh();
+      return;
+    }
+    case 'media_unsub':
+      ws.mediaSub = false;
+      updateMediaActive();
+      return;
+    case 'media_cmd':
+      if (['playpause', 'next', 'prev'].includes(msg.cmd)) media.command(msg.cmd);
+      return;
+    case 'media_volume': media.command('volume', msg.level); return;
+    case 'media_mute': media.command('mute', !!msg.muted); return;
+    case 'media_appvolume': media.command('appvolume', msg.level); return;
+    case 'media_appmute': media.command('appmute', !!msg.muted); return;
+    case 'media_seek': media.command('seek', msg.pos); return;
+
+    case 'shortcuts_get':
+      return send(ws, { type: 'shortcuts', items: await shortcuts.listWithStatus() });
+
+    case 'shortcuts_save': {
+      let clean;
+      try { clean = shortcuts.validateList(msg.items); }
+      catch (err) {
+        if (err.userMessage) return send(ws, { type: 'shortcuts_error', message: err.message });
+        throw err;
+      }
+      shortcuts.save(clean);
+      console.log(`  ✎ Accesos rápidos guardados (${clean.length}) desde ${ip}`);
+      return broadcastShortcuts();
+    }
+
+    case 'run': {
+      const r = await shortcuts.open(String(msg.id || ''));
+      console.log(`  ▶ ${r.ok ? 'Abierto' : 'No se pudo abrir'}: ${r.name || msg.id}${r.ok ? '' : ' — ' + r.message}`);
+      return send(ws, { type: 'run_result', id: msg.id, ...r });
+    }
+
+    case 'browse': {
+      try {
+        const r = await browser.browse(msg.path, msg.filter);
+        return send(ws, { type: 'browse_result', reqId: msg.reqId, ...r });
+      } catch (err) {
+        return send(ws, { type: 'browse_error', reqId: msg.reqId, message: err.message });
+      }
+    }
+  }
+}
+
+function authorize(ws, device) {
+  ws.authed = true;
+  ws.deviceId = device.id;
+  pairing.seen(device.id);
+  send(ws, { type: 'auth_ok', host: os.hostname(), address: ip ? `${ip}:${PORT}` : null });
+  pushPc();
+}
+
+wss.on('connection', (ws, req) => {
+  const from = cleanIp(req.socket.remoteAddress);
+  ws.authed = false;
+  const nonce = pairing.random(16);
+  let pending = null; // reconexión a medias
+
+  // Si no se identifica enseguida, se le echa
+  const timer = setTimeout(() => { if (!ws.authed) ws.close(4001, 'sin autenticar'); }, 30 * 1000);
+  ws.on('close', () => { clearTimeout(timer); updateMediaActive(); pushPc(); });
+  ws.on('error', () => {});
+
+  send(ws, { type: 'hello', id: pairing.computerId, name: os.hostname(), nonce, mdns: MDNS ? `${MDNS}:${PORT}` : null });
+
+  ws.on('message', (raw) => {
+    let msg;
+    try { msg = JSON.parse(raw.toString()); } catch { return; }
+    if (!msg || typeof msg.type !== 'string') return;
+
+    // --- Aún sin identificar: solo emparejar o reconectar ---
+    if (!ws.authed) {
+      if (msg.type === 'pair') {
+        const device = pairing.pair(msg.code, msg.device, msg.replaces, nonce);
+        if (!device) {
+          console.log(`  ✖ Código QR no válido o caducado (${from})`);
+          return send(ws, { type: 'auth_fail', reason: 'bad_code' });
+        }
+        lastPaired = device.name;
+        addressChanged = false;
+        console.log(`  ✔ Móvil emparejado: ${device.name} (${from})`);
+        send(ws, { type: 'paired', deviceId: device.id, secret: device.secret });
+        return authorize(ws, device);
+      }
+      if (msg.type === 'resume') {
+        const device = pairing.find(String(msg.deviceId));
+        if (!device) return send(ws, { type: 'auth_fail', reason: 'unpaired' });
+        const cnonce = String(msg.cnonce || '').slice(0, 64);
+        pending = { device, cnonce };
+        return send(ws, { type: 'prove', proof: pairing.proofFor(device, 'computer', nonce, cnonce) });
+      }
+      if (msg.type === 'proof' && pending) {
+        const { device, cnonce } = pending;
+        pending = null;
+        if (pairing.find(device.id) && pairing.safeEqual(String(msg.proof), pairing.proofFor(device, 'phone', nonce, cnonce))) {
+          console.log(`  ✔ Móvil conectado: ${device.name} (${from})`);
+          return authorize(ws, device);
+        }
+        return send(ws, { type: 'auth_fail', reason: 'unpaired' });
+      }
+      return;
+    }
+
+    // --- Ya identificado ---
+    if (msg.type === 'unpair') { // "Quitar" desde el móvil
+      pairing.remove(ws.deviceId);
+      console.log(`  ○ Móvil desvinculado desde el propio móvil (${from})`);
+      ws.close(1000, 'unpair');
+      pushPc();
+      return;
+    }
+    if (msg.type === 'test') {
+      console.log(`  ● Botón de prueba pulsado (${from})`);
+      playBeepOnLaptop();
+      return send(ws, { type: 'test_ok', host: os.hostname(), time: new Date().toISOString() });
+    }
+
+    handleAuthed(ws, msg, from).catch((err) => {
+      console.error('  ! Error:', err && err.message);
+      send(ws, { type: 'error', message: 'Ha ocurrido un error en el portátil.' });
+    });
+  });
+});
+
+// ---------- Ventana del ordenador: código QR y móviles emparejados ----------
+async function pcState() {
+  const code = pairing.activeCode();
+  // Un mismo enlace para el QR y para enviarlo: lleva el identificador del ordenador, su dirección y el código.
+  // Lo que va tras "#" no viaja por la red: el código no queda en ningún registro.
+  const url = code && ip ? `http://${ip}:${PORT}/vincular#id=${pairing.computerId}&c=${code.value}` : null;
+  const online = new Set([...wss.clients].filter((c) => c.authed && c.readyState === c.OPEN).map((c) => c.deviceId));
+  return {
+    type: 'state',
+    name: os.hostname(),
+    version: VERSION,
+    address: ip ? `${ip}:${PORT}` : null,
+    link: url,
+    qr: url ? await QRCode.toString(url, { type: 'svg', margin: 2, errorCorrectionLevel: 'M' }) : null,
+    apk: !!apkPath(),
+    expiresIn: code ? code.expiresAt - Date.now() : 0,
+    devices: pairing.devices.map((d) => ({ ...d, online: online.has(d.id) })),
+    addressChanged,
+    lastPaired,
+  };
+}
+
+async function pushPc() {
+  if (!pcWss.clients.size) return;
+  const state = await pcState();
+  for (const c of pcWss.clients) send(c, state);
+}
+
+let expiryTimer = null;
+function freshCode() {
+  const code = pairing.newCode();
+  lastPaired = null;
+  clearTimeout(expiryTimer);
+  expiryTimer = setTimeout(pushPc, code.expiresAt - Date.now() + 50);
+}
+
+// El código solo se crea al pulsar "Vincular móvil". Sigue valiendo aunque se cierre la ventana
+// (el enlace puede estar en el móvil mientras se instala la app), hasta que caduca, se usa o se anula.
+pcWss.on('connection', (ws) => {
+  ws.on('error', () => {});
+  ws.on('message', (raw) => {
+    let msg;
+    try { msg = JSON.parse(raw.toString()); } catch { return; }
+    if (!msg) return;
+    if (msg.type === 'new_code') freshCode();
+    else if (msg.type === 'cancel_code') { pairing.cancelCode(); lastPaired = null; }
+    else if (msg.type === 'dismiss_change') addressChanged = false;
+    else if (msg.type === 'unlink') {
+      pairing.remove(String(msg.id));
+      for (const c of wss.clients) {
+        if (c.deviceId === msg.id) {
+          send(c, { type: 'auth_fail', reason: 'unpaired' });
+          c.authed = false;
+          c.mediaSub = false;
+          c.close(4002, 'desvinculado');
+        }
+      }
+      updateMediaActive();
+      console.log('  ○ Móvil desvinculado desde el ordenador');
+    }
+    pushPc();
+  });
+  pushPc();
+});
+
+// ¿Ha cambiado la dirección (otra WiFi, router reiniciado...)?
+async function checkAddress() {
+  const now = await network.currentIp();
+  if (now === ip) return;
+  ip = now;
+  if (pairing.noteIp(now) && pairing.devices.length) {
+    addressChanged = true;
+    console.log(`  ! La dirección de este ordenador ha cambiado: ${now}`);
+  }
+  pushPc();
+}
+
+function openWindow() {
+  const url = `http://localhost:${PORT}/pc/`;
+  if (process.env.NO_WINDOW) return;
+  const edge = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles]
+    .filter(Boolean)
+    .map((dir) => path.join(dir, 'Microsoft', 'Edge', 'Application', 'msedge.exe'))
+    .find((p) => fs.existsSync(p));
+  const [cmd, args] = edge
+    ? [edge, [`--app=${url}`, '--window-size=1040,880']]
+    : ['rundll32.exe', ['url.dll,FileProtocolHandler', url]];
+  const child = spawn(cmd, args, { detached: true, stdio: 'ignore' });
+  child.on('error', () => {});
+  child.unref();
+}
+
+async function start() {
+  await checkAddress();
+  setInterval(checkAddress, 5000);
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log('\n==============================================');
+    console.log(`  PANEL MÓVIL ${VERSION} — servidor en marcha`);
+    console.log('==============================================');
+    console.log(`\n  Dirección en la red:  ${ip ? `http://${ip}:${PORT}` : 'sin red (conéctate a una WiFi)'}`);
+    console.log(`\n  Se abre una ventana con el código QR.`);
+    console.log(`  Si no aparece, abre en este ordenador:  http://localhost:${PORT}/pc/`);
+    console.log('\n  Para pararlo: icono de la bandeja (junto al reloj) > Salir, o Ctrl + C\n');
+    if (!BACKGROUND) openWindow();
+    tray.start({ open: openWindow, quit: () => process.exit(0) }, { hello: PACKAGED && !BACKGROUND });
+  });
+}
+
+server.on('error', (err) => {
+  if (err.code !== 'EADDRINUSE') throw err;
+  console.log('\n  El panel ya estaba en marcha: abro su ventana.\n');
+  if (!BACKGROUND) openWindow();
+  setTimeout(() => process.exit(0), 500);
+});
+// "ws" repite el error del servidor: ya se atiende arriba
+wss.on('error', () => {});
+
+system.init()
+  .then(() => shortcuts.seedIfNeeded())
+  .catch((e) => console.error('Aviso al preparar el sistema:', e.message))
+  .finally(start);
+
+process.on('exit', () => media.shutdown());

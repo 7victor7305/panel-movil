@@ -1,0 +1,25 @@
+node_modules/
+
+# Lo que se fabrica con "npm run build:win" / "npm run build:apk"
+dist/
+*.apk
+*.aab
+
+# Datos de cada ordenador: claves de los móviles vinculados y rutas personales
+config.json
+shortcuts.json
+*.tmp
+
+# Llave de firma del APK (Android): nunca a Git
+keystore.properties
+*.jks
+*.keystore
+
+# Ajustes personales y secretos
+.claude/settings.local.json
+.env
+.env.*
+*.log
+
+# Notas de trabajo locales (no se publican)
+CLAUDE.md

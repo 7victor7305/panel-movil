@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/icon-192.png">
+  <title>Panel Móvil</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/pc/pc.css">
+</head>
+<body>
+  <div class="pc">
+    <header class="pc__head">
+      <div>
+        <p class="top__sub">Este ordenador</p>
+        <h1 id="name">…</h1>
+      </div>
+      <div class="status" id="status" role="status"><span class="status__dot"></span><span id="statusText">Conectando…</span></div>
+    </header>
+
+    <div class="notice" id="notice" role="alert" hidden>
+      <p><b>La dirección de este ordenador ha cambiado.</b> La app de Android lo encontrará sola. Si usas el navegador del móvil, vincúlalo otra vez.</p>
+      <button class="btn" id="dismiss">Entendido</button>
+    </div>
+
+    <main class="pc__cols">
+      <section class="pc__card pc__card--qr" aria-labelledby="hQr">
+        <h2 id="hQr">Vincular un móvil</h2>
+
+        <!-- Sin código: botón para empezar (y el resultado de la última vez) -->
+        <div id="idle">
+          <p class="pc__result" id="result" role="status" hidden></p>
+          <p class="pc__lead" id="idleText">Vincula tu móvil una vez y podrás usar este ordenador desde él.</p>
+          <button class="btn btn--main pc__start" id="start">Vincular móvil</button>
+        </div>
+
+        <!-- Con código: el mismo enlace como QR o para enviarlo -->
+        <div id="active" hidden>
+          <div class="seg pc__seg" role="radiogroup" aria-label="Cómo vincular">
+            <button type="button" role="radio" data-mode="qr">Código QR</button>
+            <button type="button" role="radio" data-mode="link">Enlace</button>
+          </div>
+
+          <div id="modeQr">
+            <div class="qr" id="qr"></div>
+            <ol class="steps">
+              <li>Conecta el móvil a la <b>misma WiFi</b> que este ordenador.</li>
+              <li>Apunta al código con la <b>cámara del móvil</b> (o desde la app, «Escanear el código»).</li>
+              <li>Si aún no tienes la app, el enlace te deja <b>descargarla</b> desde este ordenador.</li>
+            </ol>
+          </div>
+
+          <div id="modeLink" hidden>
+            <p class="pc__lead">Envíate este enlace y ábrelo en el móvil, conectado a la <b>misma WiFi</b>.</p>
+            <p class="pc__link" id="linkText"></p>
+            <div class="pc__share">
+              <button type="button" class="btn btn--main" id="copy">Copiar enlace</button>
+              <a class="btn" id="whatsapp" target="_blank" rel="noopener">WhatsApp</a>
+              <a class="btn" id="mail">Correo</a>
+            </div>
+            <ol class="steps">
+              <li>Con la app instalada, se abre y queda vinculada.</li>
+              <li>Si no la tienes, el enlace te deja <b>descargarla</b> desde este ordenador.</li>
+            </ol>
+          </div>
+
+          <p class="qr__count" id="count" aria-live="off"></p>
+          <p class="pc__note">Sirve <b>una sola vez</b>. Mientras no caduque, no lo compartas con nadie más.</p>
+          <button type="button" class="btn pc__cancel" id="cancel">Anular</button>
+        </div>
+
+        <p class="pc__addr" id="addr"></p>
+        <p class="pc__addr" id="version"></p>
+      </section>
+
+      <section class="pc__card pc__card--dev" aria-labelledby="hDev">
+        <h2 id="hDev">Móviles vinculados</h2>
+        <ul class="devs" id="devs"></ul>
+        <p class="devs__empty" id="empty" hidden>Todavía no hay ninguno. Pulsa «Vincular móvil» para añadir el primero.</p>
+      </section>
+    </main>
+  </div>
+  <script src="/pc/pc.js"></script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+// Ventana del ordenador: "Vincular móvil" (QR o enlace) y los móviles emparejados.
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const qr = $('qr'), count = $('count'), devs = $('devs');
+  let ws = null, state = null, deadline = 0, armed = null, armTimer = null;
+  let mode = 'qr';       // cómo se enseña el código: 'qr' o 'link'
+  let expired = false;   // el último código caducó sin usarse
+  let cancelled = false; // ...o se anuló a propósito
+
+  function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+
+  function connect() {
+    ws = new WebSocket(`ws://${location.host}/pc-ws`);
+    ws.onmessage = (ev) => {
+      const before = state;
+      state = JSON.parse(ev.data);
+      if (state.link) expired = cancelled = false;
+      else if (before && before.link && !state.lastPaired && !cancelled) expired = true;
+      deadline = Date.now() + state.expiresIn;
+      setStatus('on', 'En marcha');
+      render();
+    };
+    ws.onclose = () => {
+      setStatus('off', 'Parado');
+      state = null;
+      $('active').hidden = true;
+      $('idle').hidden = false;
+      $('start').disabled = true;
+      showResult('El panel está cerrado. Ábrelo otra vez desde el menú Inicio («Panel Móvil»).');
+      setTimeout(connect, 2000);
+    };
+  }
+  function setStatus(kind, text) {
+    $('status').className = 'status ' + kind;
+    $('statusText').textContent = text;
+  }
+
+  function render() {
+    $('name').textContent = state.name;
+    $('version').textContent = state.version ? `Panel Móvil ${state.version}` : '';
+    $('notice').hidden = !state.addressChanged;
+    $('addr').textContent = state.address ? `Dirección en la red: ${state.address}` : '';
+
+    const active = !!state.link;
+    $('active').hidden = !active;
+    $('idle').hidden = active;
+    $('start').disabled = !state.address;
+    if (active) {
+      qr.innerHTML = state.qr; // dibujo generado por el propio ordenador
+      $('linkText').textContent = state.link;
+      const text = `Abre este enlace en el móvil para vincularlo con «${state.name}» (misma WiFi): ${state.link}`;
+      $('whatsapp').href = 'https://wa.me/?text=' + encodeURIComponent(text);
+      $('mail').href = `mailto:?subject=${encodeURIComponent('Vincular Panel Móvil')}&body=${encodeURIComponent(text)}`;
+      setMode(mode);
+    } else {
+      showResult(!state.address ? 'Este ordenador no está conectado a ninguna red.'
+        : state.lastPaired ? `¡Vinculado! «${state.lastPaired}» ya puede controlar este ordenador.`
+        : expired ? 'El código ha caducado sin usarse. Crea otro cuando quieras.' : '', !!state.lastPaired);
+      $('idleText').hidden = !!state.lastPaired;
+      $('start').textContent = state.lastPaired ? 'Vincular otro móvil' : 'Vincular móvil';
+    }
+    tick();
+    renderDevices();
+  }
+
+  function showResult(text, ok) {
+    const r = $('result');
+    r.hidden = !text;
+    r.textContent = text;
+    r.className = 'pc__result' + (ok ? ' pc__result--ok' : '');
+  }
+
+  function setMode(m) {
+    mode = m;
+    $('modeQr').hidden = m !== 'qr';
+    $('modeLink').hidden = m !== 'link';
+    document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === m)));
+  }
+
+  function tick() {
+    if (!state || !state.link) { count.textContent = ''; return; }
+    const s = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    if (!s) { // caducado: vuelve al botón (el ordenador avisa también, por si acaso)
+      state.link = null;
+      expired = true;
+      return render();
+    }
+    count.textContent = `Caduca en ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+  setInterval(tick, 500);
+
+  const when = (ms) => new Date(ms).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+  function renderDevices() {
+    devs.textContent = '';
+    $('empty').hidden = state.devices.length > 0;
+    for (const d of state.devices) {
+      const li = document.createElement('li');
+      li.className = 'dev' + (d.online ? ' dev--on' : '');
+      const dot = document.createElement('span');
+      dot.className = 'dev__dot';
+      const text = document.createElement('span');
+      text.className = 'dev__text';
+      const b = document.createElement('b');
+      b.textContent = d.name;
+      const small = document.createElement('small');
+      small.textContent = d.online ? 'Conectado ahora' : `Última vez: ${when(d.lastSeen)}`;
+      text.append(b, small);
+      const btn = document.createElement('button');
+      btn.className = 'btn btn--danger' + (armed === d.id ? ' armed' : '');
+      btn.textContent = armed === d.id ? '¿Seguro? Pulsa otra vez' : 'Desvincular';
+      btn.addEventListener('click', () => {
+        clearTimeout(armTimer);
+        if (armed === d.id) { armed = null; send({ type: 'unlink', id: d.id }); return; }
+        armed = d.id;
+        armTimer = setTimeout(() => { armed = null; if (state) renderDevices(); }, 4000);
+        renderDevices();
+        devs.querySelector('.armed').focus();
+      });
+      li.append(dot, text, btn);
+      devs.append(li);
+    }
+  }
+
+  $('start').addEventListener('click', () => { mode = 'qr'; send({ type: 'new_code' }); });
+  $('cancel').addEventListener('click', () => { cancelled = true; send({ type: 'cancel_code' }); });
+  document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  $('copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(state.link);
+      $('copy').textContent = '¡Copiado!';
+    } catch {
+      getSelection().selectAllChildren($('linkText')); // si no deja copiar, al menos queda seleccionado
+      $('copy').textContent = 'Pulsa Ctrl + C';
+    }
+    setTimeout(() => { $('copy').textContent = 'Copiar enlace'; }, 2500);
+  });
+  $('dismiss').addEventListener('click', () => send({ type: 'dismiss_change' }));
+  connect();
+})();

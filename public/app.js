@@ -1,0 +1,448 @@
+// Conexión con el ordenador: emparejamiento por QR, reconexión y pantallas principales.
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const statusEl = $('status'), statusText = $('statusText');
+  const testBtn = $('testBtn'), testResult = $('testResult');
+
+  // Dentro de la app de Android la página no la sirve el ordenador: se conecta a la dirección guardada
+  const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+
+  let ws = null, authed = false, retry = 0, tries = 0, reconnectTimer = null, giveUpTimer = null, sentAt = 0, pairing = false;
+
+  // ---------- Mis ordenadores (guardados en el móvil) ----------
+  // { id, name, address, mdns, deviceId, secret, revoked }
+  let computers = [], currentId = null;
+  try {
+    const saved = JSON.parse(localStorage.getItem('computers')) || {};
+    computers = Array.isArray(saved.list) ? saved.list : [];
+    currentId = saved.current || null;
+  } catch { /* se empieza de cero */ }
+  localStorage.removeItem('token'); // resto de la época del PIN
+
+  const current = () => computers.find((c) => c.id === currentId) || null;
+  function store() {
+    localStorage.setItem('computers', JSON.stringify({ list: computers, current: currentId }));
+    emit('computers', {});
+  }
+
+  // ---------- Pantallas ----------
+  let screen = '';
+  function show(which) {
+    screen = which;
+    document.querySelectorAll('.screen').forEach((s) => { s.hidden = s.id !== 'screen' + which[0].toUpperCase() + which.slice(1); });
+    window.scrollTo(0, 0);
+  }
+  function setStatus(kind, text) {
+    statusEl.className = 'status ' + kind;
+    statusText.textContent = text;
+  }
+
+  // Pequeña "puerta" para que otras partes de la app (accesos rápidos, música...) hablen con el ordenador.
+  const listeners = {};
+  function emit(type, m) { (listeners[type] || []).forEach((fn) => fn(m)); }
+  const layers = [];
+  window.Panel = {
+    send(obj) {
+      if (ws && ws.readyState === 1 && authed) { ws.send(JSON.stringify(obj)); return true; }
+      return false;
+    },
+    on(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+    show,
+    get screen() { return screen; },
+    // Cada pantalla o ventana que se abre añade una capa; "Atrás" (o Esc) cierra solo la de arriba.
+    openLayer(close) { layers.push(close); history.pushState({ layer: layers.length }, ''); },
+    closeLayer() { history.back(); },
+    resetLayers() { layers.length = 0; },
+
+    get computers() { return computers; },
+    get currentId() { return currentId; },
+    get connected() { return authed; },
+    native: NATIVE,
+    select, rename, forget, pairFromUrl,
+  };
+  window.addEventListener('popstate', () => { const fn = layers.pop(); if (fn) fn(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && layers.length) history.back(); });
+
+  // ---------- Conexión ----------
+  function disconnect() {
+    clearTimeout(reconnectTimer);
+    clearTimeout(giveUpTimer);
+    authed = false;
+    if (search) { const s = search; search = null; s.cancel(); }
+    if (ws) { ws.onopen = ws.onmessage = ws.onclose = null; ws.close(); ws = null; }
+  }
+
+  function candidates(c) {
+    const here = c.id === originId ? location.host : null;
+    return [...new Set([c.address, here, c.mdns].filter(Boolean))];
+  }
+  let originId = null; // qué ordenador ha servido esta página
+
+  // Habla con una dirección y comprueba que allí está de verdad ESE ordenador
+  function handshake(sock, c, onResult) {
+    let nonce = null, cnonce = null;
+    return (m) => {
+      if (m.type === 'hello') {
+        if (m.id !== c.id) return onResult('other');
+        nonce = m.nonce;
+        cnonce = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (m.mdns) c.mdns = m.mdns;
+        sock.send(JSON.stringify({ type: 'resume', deviceId: c.deviceId, cnonce }));
+      } else if (m.type === 'prove') {
+        if (m.proof !== hmacSha256(c.secret, `computer|${c.id}|${nonce}|${cnonce}`)) return onResult('other');
+        sock.send(JSON.stringify({ type: 'proof', proof: hmacSha256(c.secret, `phone|${c.id}|${nonce}|${cnonce}`) }));
+      } else if (m.type === 'auth_ok') onResult('ok', m);
+      else if (m.type === 'auth_fail') onResult('unpaired');
+    };
+  }
+
+  function connect() {
+    disconnect();
+    const c = current();
+    if (!c) return;
+    if (c.revoked) return showTrouble(c, 'revoked');
+    setStatus('', 'Conectando…');
+
+    const list = candidates(c);
+    const address = list[tries % list.length];
+    const sock = new WebSocket(`ws://${address}/ws`);
+    ws = sock;
+    giveUpTimer = setTimeout(() => sock.close(), 5000);
+
+    const step = handshake(sock, c, (result, m) => {
+      if (result === 'ok') {
+        clearTimeout(giveUpTimer);
+        authed = true;
+        retry = 0;
+        tries = 0;
+        c.address = m.address || address;
+        store();
+        setStatus('on', 'Conectado');
+        $('trouble').hidden = true;
+        emit('ready', m);
+        preferName(c);
+      } else if (result === 'unpaired') {
+        c.revoked = true;
+        store();
+        connect();
+      } else sock.close(); // en esa dirección ahora hay otro equipo: no le damos nada
+    });
+
+    sock.onmessage = (ev) => {
+      let m; try { m = JSON.parse(ev.data); } catch { return; }
+      if (!authed || m.type === 'auth_fail') return step(m);
+      if (m.type === 'test_ok') testOk(m);
+      emit(m.type, m); // el resto de mensajes los atienden otras partes de la app
+    };
+
+    sock.onclose = () => {
+      clearTimeout(giveUpTimer);
+      authed = false;
+      emit('computers', {});
+      if (c.revoked) return;
+      setStatus('off', 'Sin conexión');
+      tries++;
+      // En la app: si no está en ninguna dirección conocida, se busca por la WiFi (como mucho una vez por minuto)
+      if (NATIVE && tries >= list.length && Date.now() - lastSearch > 60 * 1000) return searchFor(c, list);
+      if (tries >= Math.max(3, list.length * 2)) showTrouble(c, 'lost');
+      reconnectTimer = setTimeout(connect, Math.min(1000 * 2 ** retry++, 8000));
+    };
+  }
+
+  // ---------- Reencontrar el ordenador si ha cambiado de dirección (solo en la app) ----------
+  // Pregunta "¿quién eres?" (/hola) a las direcciones de su misma red (x.y.z.1 a x.y.z.254) y se queda con
+  // la que dice ser ESE ordenador. Después, la conexión normal comprueba con la clave que es él de verdad.
+  // (Con WebSocket no vale: el navegador frena a propósito muchas conexiones fallidas seguidas.)
+  let search = null, lastSearch = 0;
+
+  function findOnNetwork(c) {
+    const m = /^(\d+\.\d+\.\d+)\.(\d+):(\d+)$/.exec(c.address || '');
+    const hosts = [];
+    if (m) for (let i = 1; i < 255; i++) if (String(i) !== m[2]) hosts.push(`${m[1]}.${i}:${m[3]}`);
+    const asking = new Set();
+    let finish;
+    const promise = new Promise((resolve) => {
+      let next = 0, ended = false;
+      finish = (host) => {
+        if (ended) return;
+        ended = true;
+        for (const ctrl of asking) ctrl.abort();
+        asking.clear();
+        resolve(host);
+      };
+      const launch = () => {
+        while (!ended && asking.size < 32 && next < hosts.length) {
+          const host = hosts[next++];
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 1500);
+          asking.add(ctrl);
+          fetch(`http://${host}/hola`, { signal: ctrl.signal, cache: 'no-store' })
+            .then((r) => r.json())
+            .then((h) => { if (h && h.id === c.id) finish(host); })
+            .catch(() => {})
+            .finally(() => {
+              clearTimeout(timer);
+              asking.delete(ctrl);
+              if (ended) return;
+              if (next < hosts.length) launch();
+              else if (!asking.size) finish(null);
+            });
+        }
+      };
+      if (hosts.length) launch(); else finish(null);
+    });
+    return { promise, cancel: () => finish(null) };
+  }
+
+  function searchFor(c, list) {
+    lastSearch = Date.now();
+    setStatus('', `Buscando «${c.name}» en la WiFi…`);
+    const mine = search = findOnNetwork(c);
+    mine.promise.then((host) => {
+      if (search !== mine) return; // se ha cancelado (cambio de ordenador, emparejar...)
+      search = null;
+      if (host) {
+        c.address = host;
+        store();
+        tries = 0;
+        retry = 0;
+        return connect();
+      }
+      setStatus('off', 'Sin conexión');
+      if (tries >= Math.max(3, list.length * 2)) showTrouble(c, 'lost');
+      reconnectTimer = setTimeout(connect, Math.min(1000 * 2 ** retry++, 8000));
+    });
+  }
+
+  function showTrouble(c, why) {
+    if (why === 'revoked') setStatus('off', 'Desvinculado');
+    $('troubleTitle').textContent = why === 'revoked' ? 'Hay que volver a vincular' : `No encuentro «${c.name}»`;
+    $('troubleText').textContent = why === 'revoked'
+      ? `«${c.name}» ha desvinculado este móvil. En el ordenador, pulsa «Vincular móvil» y escanea el código otra vez.`
+      : NATIVE
+        ? 'Comprueba que está encendido, con Panel Móvil abierto y en la misma WiFi que este móvil. Lo sigo buscando.'
+        : 'Comprueba que está encendido, con el panel abierto y en la misma WiFi. Si su dirección ha cambiado, vincúlalo otra vez.';
+    $('trouble').hidden = false;
+  }
+
+  // Al volver a la app (desbloquear el móvil, cambiar de app) reconecta ya, sin esperar.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && current() && !pairing && (!ws || ws.readyState > 1)) {
+      retry = 0;
+      connect();
+    }
+  });
+
+  // Si el móvil entiende el nombre fijo del ordenador ("equipo.local"), la app se pasa a él:
+  // así el icono de la pantalla de inicio sigue funcionando aunque cambie la dirección.
+  let triedName = false;
+  function preferName(c) {
+    if (NATIVE || triedName || c.id !== originId || !c.mdns || location.host === c.mdns || !/^\d+\.\d+\.\d+\.\d+:/.test(location.host)) return;
+    triedName = true;
+    const probe = new WebSocket(`ws://${c.mdns}/ws`);
+    const timer = setTimeout(() => probe.close(), 4000);
+    const step = handshake(probe, c, (result) => {
+      clearTimeout(timer);
+      probe.onclose = null;
+      probe.close();
+      if (result !== 'ok') return;
+      // La lista viaja tras la "#", que nunca se envía por la red
+      const bag = btoa(unescape(encodeURIComponent(localStorage.getItem('computers'))));
+      location.replace(`http://${c.mdns}/#move=${bag}`);
+    });
+    probe.onmessage = (ev) => { try { step(JSON.parse(ev.data)); } catch { /* nada */ } };
+  }
+
+  // ---------- Elegir, renombrar y quitar ----------
+  function leaveCurrent() {
+    disconnect();
+    retry = 0;
+    tries = 0;
+    $('trouble').hidden = true;
+    testResult.className = 'test__result';
+    testResult.textContent = 'Pulsa el botón y el ordenador hará un sonido.';
+    emit('reset', {}); // cada ordenador tiene sus propios accesos: se olvida lo del anterior
+  }
+
+  function select(id) {
+    leaveCurrent();
+    currentId = id;
+    store();
+    openPanel();
+  }
+
+  function rename(id, name) {
+    const c = computers.find((x) => x.id === id);
+    if (!c || !name.trim()) return;
+    c.name = name.trim().slice(0, 30);
+    store();
+    if (id === currentId) $('hostName').textContent = c.name;
+  }
+
+  function forget(id) {
+    if (id === currentId) {
+      window.Panel.send({ type: 'unpair' }); // si está conectado, también se borra en el ordenador
+      leaveCurrent();
+      currentId = null;
+    }
+    computers = computers.filter((c) => c.id !== id);
+    store();
+    if (!computers.length) showWelcome();
+  }
+
+  function openPanel() {
+    const c = current();
+    if (!c) return computers.length ? show('computers') : showWelcome();
+    $('hostName').textContent = c.name;
+    show('panel');
+    connect();
+  }
+
+  function showWelcome(message) {
+    setStatus('', 'Sin emparejar');
+    $('welcomeError').textContent = message || '';
+    show('welcome');
+  }
+
+  // ---------- Emparejar ----------
+  const LOCAL = /^(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+|[a-z0-9-]+\.local|localhost|127\.0\.0\.1)(:\d{1,5})?$/i;
+
+  function deviceName() {
+    const ua = navigator.userAgent;
+    if (/iPhone/.test(ua)) return 'iPhone';
+    if (/iPad/.test(ua)) return 'iPad';
+    const m = /Android [^;)]*; ([^;)]+)/.exec(ua);
+    if (m && m[1].trim() !== 'K') return m[1].replace(/ Build.*/, '').trim();
+    return /Android/.test(ua) ? 'Móvil Android' : 'Navegador';
+  }
+
+  // Enlaces que valen para emparejar (devuelve { host, id, code } o null):
+  //   http://192.168.1.20:3000/vincular#id=<ordenador>&c=<código>   (QR y enlace de "Vincular móvil")
+  //   panelmovil://pair?a=192.168.1.20:3000&id=<ordenador>&c=<código> (enlace propio de la app)
+  //   http://192.168.1.20:3000/#pair=<código>                          (QR de versiones anteriores)
+  function parseLink(text) {
+    let host, q, code;
+    try {
+      const app = /^panelmovil:\/\/pair\/?\?(.*)$/i.exec(text);
+      if (app) {
+        q = new URLSearchParams(app[1]);
+        host = q.get('a');
+      } else {
+        const u = new URL(text);
+        if (u.protocol !== 'http:') return null;
+        host = u.host;
+        const old = /^#pair=([0-9a-f]{32})$/.exec(u.hash);
+        q = old ? new URLSearchParams({ c: old[1] }) : u.pathname === '/vincular' ? new URLSearchParams(u.hash.slice(1)) : null;
+      }
+      code = q && q.get('c');
+    } catch { return null; }
+    const id = q.get('id');
+    if (!/^[0-9a-f]{32}$/.test(code || '') || !LOCAL.test(host || '') || (id && !/^[0-9a-f]{16}$/.test(id))) return null;
+    return { host, id, code };
+  }
+
+  function pairFromUrl(url) {
+    const link = parseLink(String(url || '').trim());
+    if (!link) return Promise.reject(new Error('Ese código no es de Panel Móvil.'));
+    const { code } = link;
+    const u = { host: link.host };
+
+    leaveCurrent();
+    pairing = true;
+    setStatus('', 'Emparejando…');
+    return new Promise((resolve, reject) => {
+      const sock = new WebSocket(`ws://${u.host}/ws`);
+      let hello = null, done = false;
+      const finish = (err) => {
+        if (done) return;
+        done = true;
+        pairing = false;
+        clearTimeout(timer);
+        sock.close();
+        if (err) {
+          reject(new Error(err));
+          if (current()) openPanel(); else showWelcome(err);
+        } else resolve();
+      };
+      const timer = setTimeout(() => finish('No llego al ordenador. ¿Está el móvil en la misma WiFi?'), 8000);
+
+      sock.onerror = () => finish('No llego al ordenador. ¿Está el móvil en la misma WiFi?');
+      sock.onclose = () => finish('El ordenador ha cortado la conexión. Inténtalo otra vez.');
+      sock.onmessage = (ev) => {
+        let m; try { m = JSON.parse(ev.data); } catch { return; }
+        if (m.type === 'hello') {
+          // En esa dirección hay otro ordenador (p. ej. ha cambiado la WiFi): no se le manda el código
+          if (link.id && m.id !== link.id) return finish('Ese enlace es de otro ordenador o su dirección ha cambiado. Crea uno nuevo en el ordenador.');
+          hello = m;
+          const old = computers.find((c) => c.id === m.id);
+          sock.send(JSON.stringify({
+            type: 'pair', code, device: deviceName(),
+            replaces: old && { deviceId: old.deviceId, proof: hmacSha256(old.secret, `replace|${m.nonce}`) },
+          }));
+        } else if (m.type === 'paired' && hello) {
+          const old = computers.find((c) => c.id === hello.id);
+          const entry = {
+            id: hello.id, name: old ? old.name : String(hello.name || 'Ordenador').slice(0, 30),
+            address: u.host, mdns: hello.mdns, deviceId: m.deviceId, secret: m.secret,
+          };
+          computers = old ? computers.map((c) => (c === old ? entry : c)) : [...computers, entry];
+          currentId = entry.id;
+          store();
+          finish();
+          openPanel();
+        } else if (m.type === 'auth_fail') {
+          finish('Ese código ya se ha usado o ha caducado. Crea otro en el ordenador y vuelve a escanear.');
+        }
+      };
+    });
+  }
+
+  // ---------- Botón de prueba ----------
+  testBtn.addEventListener('click', () => {
+    if (!window.Panel.send({ type: 'test' })) return;
+    sentAt = performance.now();
+    testResult.className = 'test__result';
+    testResult.textContent = 'Enviando…';
+  });
+  function testOk() {
+    const ms = Math.round(performance.now() - sentAt);
+    testBtn.classList.remove('ok'); void testBtn.offsetWidth; testBtn.classList.add('ok');
+    testResult.className = 'test__result ok';
+    testResult.textContent = `¡Funciona! «${current().name}» ha respondido en ${ms} ms.`;
+    if (navigator.vibrate) navigator.vibrate(40);
+  }
+
+  if ('serviceWorker' in navigator && window.isSecureContext && !NATIVE) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+
+  // ---------- Arranque (cuando ya han cargado las demás partes) ----------
+  window.addEventListener('DOMContentLoaded', () => {
+    const hash = location.hash;
+    if (hash) history.replaceState(null, '', location.pathname); // el código no se queda en la barra
+
+    // Averigua qué ordenador es el que ha servido esta página
+    if (!NATIVE) {
+      const who = new WebSocket(`ws://${location.host}/ws`);
+      who.onmessage = (ev) => {
+        try { const m = JSON.parse(ev.data); if (m.type === 'hello') originId = m.id; } catch { /* nada */ }
+        who.close();
+      };
+    }
+
+    if (hash.startsWith('#move=')) {
+      try {
+        const bag = JSON.parse(decodeURIComponent(escape(atob(hash.slice(6)))));
+        const ids = new Set(bag.list.map((c) => c.id));
+        computers = [...computers.filter((c) => !ids.has(c.id)), ...bag.list];
+        currentId = bag.current;
+        store();
+      } catch { /* enlace dañado */ }
+    }
+
+    if (hash.startsWith('#pair=')) pairFromUrl(`${location.origin}/${hash}`).catch(() => {});
+    else if (current()) openPanel();
+    else if (computers.length) show('computers');
+    else showWelcome();
+  });
+})();

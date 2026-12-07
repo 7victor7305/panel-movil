@@ -1,0 +1,4 @@
+# Saltos de línea: en Git siempre LF; los .bat de Windows, CRLF
+* text=auto
+*.bat text eol=crlf
+android/gradlew text eol=lf

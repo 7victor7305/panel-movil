@@ -1,0 +1,126 @@
+# Al publicar una versión nueva en GitHub (Releases > "Draft a new release", etiqueta tipo v0.4.0):
+#   1. Fabrica la app de Android (.apk), firmada con la llave guardada en los "secrets" del repositorio.
+#   2. Fabrica el instalador de Windows (.exe), con la app de Android dentro.
+#   3. Los sube a esa versión, con nombre fijo para que el enlace ".../releases/latest/download/..." no cambie.
+# El número de versión sale de la etiqueta (v0.4.0 -> 0.4.0), no hace falta tocar package.json.
+name: Fabricar y publicar
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch: # prueba a mano (Actions > "Fabricar y publicar" > Run workflow): fabrica sin publicar
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    name: App de Android (.apk)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Versión de la etiqueta
+        if: github.event_name == 'release'
+        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
+
+      - run: npm ci
+
+      - name: Llave de firma
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Falta el secret ANDROID_KEYSTORE_BASE64 (la llave de firma del APK)."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/panelmovil.jks"
+
+      - name: Fabricar el APK
+        env:
+          PANEL_KEYSTORE_FILE: ${{ runner.temp }}/panelmovil.jks
+          PANEL_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          PANEL_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          PANEL_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          npm run build:apk
+          VERSION=$(node -p "require('./package.json').version")
+          test -f "dist/PanelMovil-$VERSION.apk" || { echo "::error::El APK ha salido sin firmar."; exit 1; }
+          cp "dist/PanelMovil-$VERSION.apk" dist/PanelMovil.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: dist/PanelMovil*.apk
+          if-no-files-found: error
+
+  windows:
+    name: Instalador de Windows (.exe)
+    needs: android
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 25 # el .exe se fabrica con "node --build-sea", que necesita Node 25 o más nuevo
+          cache: npm
+
+      - name: Versión de la etiqueta
+        if: github.event_name == 'release'
+        shell: bash
+        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
+
+      - run: npm ci
+
+      - name: Inno Setup 6
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
+      - name: Traer el APK (va dentro del instalador)
+        uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: dist
+
+      - name: Fabricar el instalador
+        shell: bash
+        run: |
+          npm run build:win
+          VERSION=$(node -p "require('./package.json').version")
+          cp "dist/PanelMovil-Setup-$VERSION.exe" dist/PanelMovil-Setup.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exe
+          path: dist/PanelMovil-Setup*.exe
+          if-no-files-found: error
+
+  publicar:
+    name: Subir a la versión
+    if: github.event_name == 'release'
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Subir los archivos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la dist
+          gh release upload "$GITHUB_REF_NAME" dist/PanelMovil.apk dist/PanelMovil-Setup.exe --clobber --repo "$GITHUB_REPOSITORY"

@@ -1,0 +1,92 @@
+# Panel Móvil
+
+**Usa tu móvil como mando de tu ordenador Windows.** Abre programas, carpetas y webs con un toque, controla la música y el volumen, todo desde el sofá y por la WiFi de casa.
+
+[![Descargar para Windows](https://img.shields.io/badge/Descargar-Windows-0a1030?style=for-the-badge&logo=windows)](https://github.com/7victor7305/panel-movil/releases/latest/download/PanelMovil-Setup.exe)
+[![Descargar para Android](https://img.shields.io/badge/Descargar-Android-ff5c4d?style=for-the-badge&logo=android&logoColor=white)](https://github.com/7victor7305/panel-movil/releases/latest/download/PanelMovil.apk)
+
+Todas las versiones: [Releases](https://github.com/7victor7305/panel-movil/releases).
+
+## Qué hace
+
+- **Accesos rápidos**: botones grandes para abrir carpetas, programas, páginas web o archivos del ordenador. Se crean, se cambian, se reordenan y se quitan desde el propio móvil.
+- **Música**: lo que suena (Spotify, YouTube, cualquier reproductor) con carátula, pausa, anterior, siguiente, posición, volumen del ordenador y volumen de la app que suena.
+- **Vincular en un momento**: en el ordenador pulsas «Vincular móvil» y eliges un **código QR** o un **enlace** para enviarte por WhatsApp o por correo.
+- **Varios ordenadores** en el mismo móvil («Mis ordenadores»).
+- **Si el ordenador cambia de dirección** en la WiFi, la app lo vuelve a encontrar sola.
+- **Sin cuentas, sin nube y sin internet**: el móvil habla directamente con el ordenador dentro de tu red.
+
+## Instalar
+
+### 1. En el ordenador (Windows 10 u 11)
+
+1. Descarga **[PanelMovil-Setup.exe](https://github.com/7victor7305/panel-movil/releases/latest/download/PanelMovil-Setup.exe)** y ábrelo.
+2. Windows puede avisar con «Windows protegió su PC»: la app no está firmada con un certificado de pago. Pulsa **Más información › Ejecutar de todas formas**.
+3. Sigue el asistente. Puedes elegir que arranque con Windows.
+
+Panel Móvil se queda junto al reloj (icono en la bandeja). Desde ahí se abre su ventana o se cierra.
+
+### 2. En el móvil (Android 8 o más nuevo)
+
+Lo más fácil es hacerlo desde el propio ordenador (paso 3): el enlace de vincular te deja descargar la app desde él, sin internet.
+
+También puedes descargar **[PanelMovil.apk](https://github.com/7victor7305/panel-movil/releases/latest/download/PanelMovil.apk)** directamente en el móvil. Al abrirlo:
+
+- Si el móvil lo pide, pulsa **Ajustes** y activa **«Permitir de esta fuente»**.
+- Si sale un aviso de Play Protect: **Más detalles › Instalar de todas formas** (sale porque la app no viene de Google Play).
+
+¿iPhone? No hay app, pero funciona desde el navegador: elige «Usar en el navegador» al abrir el enlace.
+
+### 3. Vincular el móvil
+
+1. Móvil y ordenador, **en la misma WiFi** (el ordenador puede ir por cable al mismo router).
+2. En la ventana de Panel Móvil del ordenador, pulsa **«Vincular móvil»**.
+3. Elige:
+   - **Código QR**: apúntalo con la cámara del móvil, o desde la app con «Escanear el código».
+   - **Enlace**: envíatelo por WhatsApp o correo y ábrelo en el móvil.
+4. Si tienes la app, se abre y queda vinculada. Si no, la página te guía para instalarla y terminar.
+
+El código sirve una sola vez y caduca a los 15 minutos.
+
+## Si el móvil no conecta
+
+- Comprueba que los dos están en la **misma red** (una WiFi de invitados suele estar separada).
+- En Windows, la red de casa debe ser **privada** (Configuración › Red e Internet › Propiedades).
+- Si usas una **VPN** en el ordenador, desconéctala o activa en ella «Permitir conexiones LAN».
+- El instalador ya abre el cortafuegos de Windows para Panel Móvil, solo en redes privadas.
+
+## Seguridad
+
+- Desde el móvil solo se puede **abrir** lo que hayas guardado como acceso: nunca borrar ni modificar archivos.
+- Cada móvil tiene su propia clave, que viaja una sola vez al vincularlo. Después, móvil y ordenador se demuestran mutuamente que la conocen.
+- Puedes desvincular cualquier móvil desde la ventana del ordenador.
+- La conexión no va cifrada: está pensada para la red de tu casa, no para WiFis públicas.
+
+## Para desarrolladores
+
+Servidor en Node.js (`server.js`, carpeta `lib/`), web del móvil en `public/` y ventana del ordenador en `pc/`. La app de Android es la misma web dentro de [Capacitor](https://capacitorjs.com/) (`android/`).
+
+```bash
+npm install
+npm start            # o doble clic en INICIAR.bat; abre http://localhost:3000/pc/
+```
+
+Fabricar:
+
+| Orden | Qué hace | Necesita |
+|---|---|---|
+| `npm run build:apk` | `dist/PanelMovil-<versión>.apk` | JDK 21 o más nuevo y Android SDK (`ANDROID_HOME`) con la plataforma 37 |
+| `npm run build:win` | `dist/PanelMovil-Setup-<versión>.exe` (lleva dentro el APK si ya existe) | Node.js 25 o más nuevo e [Inno Setup 6](https://jrsoftware.org/isinfo.php) |
+| `npm run icons` | Iconos de la web, de Windows y de Android | — |
+
+El APK se firma con la llave indicada en `android/keystore.properties` (nunca va a Git) o en las variables `PANEL_KEYSTORE_FILE`, `PANEL_KEYSTORE_PASSWORD`, `PANEL_KEY_ALIAS` y `PANEL_KEY_PASSWORD`.
+
+### Publicar una versión
+
+En GitHub: **Releases › Draft a new release**, crea una etiqueta como `v0.4.0` y pulsa **Publish release**. La Action [Fabricar y publicar](.github/workflows/release.yml) fabrica el `.apk` y el `.exe` con ese número de versión y los añade a la versión, siempre con el mismo nombre, para que los enlaces de descarga de arriba apunten siempre a la última.
+
+Necesita estos *secrets* en el repositorio (Settings › Secrets and variables › Actions): `ANDROID_KEYSTORE_BASE64` (la llave en base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD`.
+
+## Licencia
+
+[MIT](LICENSE). La letra Archivo y la librería jsQR tienen sus propias licencias, junto a sus archivos en `public/`.
