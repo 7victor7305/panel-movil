@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1030">
+  <meta name="color-scheme" content="dark">
+  <title>Panel Móvil · Tu móvil, el mando de tu ordenador</title>
+  <meta name="description" content="Abre programas, carpetas y webs de tu ordenador Windows con un toque desde el móvil, y controla la música y el volumen. Gratis, sin cuentas y por la WiFi de casa.">
+  <meta property="og:title" content="Panel Móvil">
+  <meta property="og:description" content="Tu móvil, el mando de tu ordenador Windows. Gratis y sin cuentas.">
+  <meta property="og:image" content="https://7victor7305.github.io/panel-movil/img/movil-panel.png">
+  <link rel="icon" href="img/icon-192.png">
+  <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <header class="top">
+    <a class="marca" href="#" aria-label="Panel Móvil, inicio">
+      <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#131b47"/><circle cx="20" cy="20" r="14" fill="none" stroke="#f3f5ff" stroke-width="2.6"/><circle cx="20" cy="20" r="8.6" fill="#ff5c4d"/></svg>
+      <span>Panel Móvil</span>
+    </a>
+    <nav class="top__nav" aria-label="Secciones">
+      <a href="#que-hace">Qué hace</a>
+      <a href="#empezar">Cómo empezar</a>
+      <a href="#preguntas">Preguntas</a>
+      <a class="top__git" href="https://github.com/7victor7305/panel-movil">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Portada -->
+    <section class="hero">
+      <div class="hero__text">
+        <p class="kicker"><span class="dot dot--menta"></span>Gratis · Windows + Android · Sin cuentas</p>
+        <h1>Tu móvil,<br>el mando de<br>tu <em>ordenador.</em></h1>
+        <p class="lead">Abre programas, carpetas y webs con un toque. Pausa la música y sube el volumen desde el sofá. Todo por la WiFi de casa, sin nube y sin registrarte.</p>
+
+        <div class="dl" id="descargar">
+          <a class="dl__card" id="dlWindows" data-os="windows" href="https://github.com/7victor7305/panel-movil/releases/latest/download/PanelMovil-Setup.exe">
+            <span class="dl__badge">Para este dispositivo</span>
+            <span class="dl__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M3 5.5 10.5 4.4v7.1H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg>
+            </span>
+            <span class="dl__text"><b>Descargar para Windows</b><small>Programa del ordenador · Windows 10 y 11</small></span>
+          </a>
+          <a class="dl__card dl__card--android" id="dlAndroid" data-os="android" href="https://github.com/7victor7305/panel-movil/releases/latest/download/PanelMovil.apk">
+            <span class="dl__badge">Para este dispositivo</span>
+            <span class="dl__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M7.2 8.6h9.6a.9.9 0 0 1 .9.9v7a1.6 1.6 0 0 1-1.6 1.6h-.6v2.4a1.1 1.1 0 0 1-2.2 0v-2.4h-2.6v2.4a1.1 1.1 0 0 1-2.2 0v-2.4h-.6a1.6 1.6 0 0 1-1.6-1.6v-7a.9.9 0 0 1 .9-.9zM4.6 9a1.1 1.1 0 0 1 1.1 1.1v4.6a1.1 1.1 0 0 1-2.2 0v-4.6A1.1 1.1 0 0 1 4.6 9zm14.8 0a1.1 1.1 0 0 1 1.1 1.1v4.6a1.1 1.1 0 0 1-2.2 0v-4.6A1.1 1.1 0 0 1 19.4 9zM15.6 3.2l-.9 1.6a5.3 5.3 0 0 1 3 4H6.3a5.3 5.3 0 0 1 3-4l-.9-1.6a.3.3 0 1 1 .5-.3l.9 1.7a5.4 5.4 0 0 1 4.4 0l.9-1.7a.3.3 0 1 1 .5.3zM9.8 6.2a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2zm4.4 0a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2z"/></svg>
+            </span>
+            <span class="dl__text"><b>Descargar para Android</b><small>App del móvil · Android 8 o más nuevo</small></span>
+          </a>
+        </div>
+        <p class="dl__note" id="dlNote" hidden></p>
+        <p class="dl__meta"><span id="version">Última versión</span> · <a href="https://github.com/7victor7305/panel-movil/releases">Todas las versiones</a></p>
+      </div>
+
+      <div class="hero__phones" aria-hidden="true">
+        <img class="phone phone--back" src="img/movil-accesos.png" alt="" width="390" height="844" loading="eager">
+        <img class="phone phone--front" src="img/movil-panel.png" alt="" width="390" height="844" loading="eager">
+      </div>
+    </section>
+
+    <!-- Qué hace: una línea de metro con sus paradas -->
+    <section class="sec" id="que-hace" aria-labelledby="hQue">
+      <p class="kicker"><span class="dot dot--coral"></span>Qué hace</p>
+      <h2 id="hQue">Tres líneas, un solo mando.</h2>
+
+      <div class="line">
+        <article class="stop stop--coral">
+          <div class="stop__text">
+            <span class="stop__num">1</span>
+            <h3>Accesos rápidos</h3>
+            <p>Botones grandes para abrir carpetas, programas, páginas web o archivos del ordenador. Los creas, los ordenas arrastrando y los quitas desde el propio móvil, con su icono y su color.</p>
+            <p class="stop__small">El móvil solo puede <b>abrir</b>: nunca borra ni cambia tus archivos.</p>
+          </div>
+          <img class="shot" src="img/movil-accesos.png" alt="Pantalla de accesos rápidos con Descargas, Documentos, Navegador y Claude" width="390" height="844" loading="lazy">
+        </article>
+
+        <article class="stop stop--cielo">
+          <div class="stop__text">
+            <span class="stop__num">2</span>
+            <h3>Música y volumen</h3>
+            <p>Lo que suena en Spotify, YouTube o cualquier reproductor: carátula, pausa, anterior, siguiente y la barra de la canción. Y dos volúmenes: el del ordenador y el de la app que suena.</p>
+          </div>
+          <img class="shot" src="img/movil-musica.png" alt="Pantalla de música con la canción, los botones y los volúmenes" width="390" height="844" loading="lazy">
+        </article>
+
+        <article class="stop stop--sol">
+          <div class="stop__text">
+            <span class="stop__num">3</span>
+            <h3>Vincular en un momento</h3>
+            <p>En el ordenador pulsas «Vincular móvil» y eliges: un <b>código QR</b> para la cámara, o un <b>enlace</b> para enviártelo por WhatsApp o por correo. Si el móvil aún no tiene la app, el enlace la descarga desde tu propio ordenador.</p>
+            <p class="stop__small">Si el ordenador cambia de dirección en la WiFi, la app lo vuelve a encontrar sola. Y puedes tener varios ordenadores.</p>
+          </div>
+          <img class="shot shot--wide" src="img/ordenador-vincular.png" alt="Ventana del ordenador con el código QR para vincular un móvil" width="1040" height="1010" loading="lazy">
+        </article>
+      </div>
+    </section>
+
+    <!-- Cómo empezar -->
+    <section class="sec" id="empezar" aria-labelledby="hEmp">
+      <p class="kicker"><span class="dot dot--cielo"></span>Cómo empezar</p>
+      <h2 id="hEmp">Cuatro paradas y listo.</h2>
+
+      <ol class="route">
+        <li class="route__stop">
+          <h3>Instálalo en el ordenador</h3>
+          <p>Descarga <a href="https://github.com/7victor7305/panel-movil/releases/latest/download/PanelMovil-Setup.exe">PanelMovil-Setup.exe</a> y ábrelo. Si Windows dice «Windows protegió su PC», pulsa <b>Más información › Ejecutar de todas formas</b>: la app es gratis y no lleva un certificado de pago.</p>
+        </li>
+        <li class="route__stop">
+          <h3>Pulsa «Vincular móvil»</h3>
+          <p>En la ventana de Panel Móvil. Si la cerraste, está junto al reloj de Windows, en la bandeja. Elige <b>Código QR</b> o <b>Enlace</b>.</p>
+        </li>
+        <li class="route__stop">
+          <h3>Escanea o abre el enlace en el móvil</h3>
+          <p>Con el móvil en la <b>misma WiFi</b> que el ordenador. El código sirve una sola vez y dura 15 minutos.</p>
+        </li>
+        <li class="route__stop">
+          <h3>Instala la app y ¡a mandar!</h3>
+          <p>Si no la tenías, la página te deja descargarla desde el ordenador. Al abrir el archivo, activa <b>«Permitir de esta fuente»</b> y, si sale Play Protect, <b>Más detalles › Instalar de todas formas</b>. Luego pulsa «Ya la tengo: vincular».</p>
+        </li>
+      </ol>
+
+      <figure class="route__fig">
+        <img class="shot" src="img/movil-instalar.png" alt="Página del móvil con los tres pasos para instalar la app desde el ordenador" width="390" height="844" loading="lazy">
+        <figcaption>Si el móvil no tiene la app, el enlace lo explica paso a paso.</figcaption>
+      </figure>
+    </section>
+
+    <!-- Preguntas -->
+    <section class="sec sec--faq" id="preguntas" aria-labelledby="hFaq">
+      <p class="kicker"><span class="dot dot--sol"></span>Preguntas</p>
+      <h2 id="hFaq">Lo que suele preguntarse.</h2>
+
+      <div class="faq">
+        <details>
+          <summary>¿Necesito internet o crear una cuenta?</summary>
+          <p>No. El móvil habla directamente con el ordenador dentro de la WiFi de tu casa. No hay cuentas, ni nube, ni anuncios. Solo hace falta internet para descargar la app la primera vez (y ni eso para el móvil: la descarga desde el ordenador).</p>
+        </details>
+        <details>
+          <summary>¿Funciona en iPhone?</summary>
+          <p>No hay app para iPhone, pero funciona desde Safari: al abrir el enlace o el QR de vincular, elige «Usar en el navegador». Para tenerlo a mano, «Compartir › Añadir a pantalla de inicio».</p>
+        </details>
+        <details>
+          <summary>¿Y en Mac o Linux?</summary>
+          <p>Por ahora el programa del ordenador es solo para Windows 10 y 11.</p>
+        </details>
+        <details>
+          <summary>¿Es seguro?</summary>
+          <p>Desde el móvil solo se puede abrir lo que tú hayas guardado como acceso: nunca borrar ni modificar archivos. Cada móvil tiene su propia clave y puedes desvincularlo cuando quieras desde el ordenador. La conexión está pensada para la red de casa, no para WiFis públicas. El código es abierto: puedes revisarlo en <a href="https://github.com/7victor7305/panel-movil">GitHub</a>.</p>
+        </details>
+        <details>
+          <summary>El móvil no conecta. ¿Qué miro?</summary>
+          <p>Que los dos estén en la <b>misma red</b> (las WiFi de invitados suelen estar separadas; el ordenador sí puede ir por cable al mismo router). Que la red de casa esté como <b>privada</b> en Windows (Configuración › Red e Internet). Y si usas una VPN en el ordenador, desconéctala o activa en ella «Permitir conexiones LAN».</p>
+        </details>
+        <details>
+          <summary>¿Por qué avisan Windows y Android al instalar?</summary>
+          <p>Porque la app no viene de una tienda ni lleva un certificado de pago. Es normal en programas gratuitos que se descargan de su web: el aviso no significa que tenga nada malo.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p><b>Panel Móvil</b> · Código abierto con licencia <a href="https://github.com/7victor7305/panel-movil/blob/main/LICENSE">MIT</a> · <a href="https://github.com/7victor7305/panel-movil">GitHub</a></p>
+  </footer>
+
+  <script src="web.js"></script>
+</body>
+</html>

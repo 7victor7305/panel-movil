@@ -1,0 +1,211 @@
+/* Web de descarga de Panel Móvil — la misma estética "líneas de metro" que la app:
+   azul noche, colores planos de señalética (coral, cielo, sol, menta) y letra de cartel. */
+
+@font-face {
+  font-family: "Archivo";
+  src: url("fonts/archivo.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
+:root {
+  --noche: #0a1030;
+  --panel: #131b47;
+  --borde: #26326f;
+  --texto: #f3f5ff;
+  --apagado: #a8b3de;
+  --coral: #ff5c4d;
+  --cielo: #47c2ff;
+  --sol: #ffc629;
+  --menta: #3fe0a0;
+  --ink: #0a1030;
+  --font: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ancho: 72rem;
+  --lado: max(1rem, env(safe-area-inset-left));
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; overflow-x: clip; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0; background: var(--noche); color: var(--texto);
+  font: 500 1.05rem/1.55 var(--font);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+a { color: var(--cielo); text-underline-offset: .18em; }
+b { font-weight: 800; }
+img { display: block; max-width: 100%; height: auto; }
+h1, h2, h3 { margin: 0; font-stretch: 118%; font-weight: 850; line-height: 1.02; letter-spacing: -.01em; }
+
+.dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; margin-right: .55rem; vertical-align: .05em; }
+.dot--menta { background: var(--menta); }
+.dot--coral { background: var(--coral); }
+.dot--cielo { background: var(--cielo); }
+.dot--sol { background: var(--sol); }
+.kicker { margin: 0 0 1rem; color: var(--apagado); font-weight: 750; font-size: .95rem; letter-spacing: .04em; text-transform: uppercase; }
+
+/* ---------- Barra superior ---------- */
+.top {
+  max-width: var(--ancho); margin: 0 auto; padding: 1.2rem var(--lado);
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+}
+.marca { display: flex; align-items: center; gap: .6rem; color: var(--texto); text-decoration: none; font-weight: 850; font-stretch: 112%; font-size: 1.15rem; }
+.top__nav { display: flex; align-items: center; gap: 1.4rem; }
+.top__nav a { color: var(--apagado); text-decoration: none; font-weight: 700; font-size: .95rem; }
+.top__nav a:hover { color: var(--texto); }
+.top__git { padding: .45rem 1rem; border: 2px solid var(--borde); border-radius: 99px; color: var(--texto) !important; }
+@media (max-width: 46rem) { .top__nav a:not(.top__git) { display: none; } }
+
+/* ---------- Portada ---------- */
+.hero {
+  position: relative; max-width: var(--ancho); margin: 0 auto; padding: 2.5rem var(--lado) 4rem;
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 3rem; align-items: center;
+}
+/* Tres líneas de metro cruzando el fondo */
+.hero::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 50vw); right: calc(50% - 50vw); z-index: -1; pointer-events: none; opacity: .5;
+  background:
+    linear-gradient(var(--coral), var(--coral)) 0 74% / 100% 10px no-repeat,
+    linear-gradient(var(--cielo), var(--cielo)) 0 80% / 100% 10px no-repeat,
+    linear-gradient(var(--sol), var(--sol)) 0 86% / 100% 10px no-repeat;
+  -webkit-mask: linear-gradient(90deg, transparent 0, transparent 52%, #000 66%, #000 100%);
+          mask: linear-gradient(90deg, transparent 0, transparent 52%, #000 66%, #000 100%);
+}
+.hero h1 { font-size: clamp(2.5rem, 5.6vw, 4.4rem); margin-bottom: 1.3rem; }
+.hero h1 em { font-style: normal; color: var(--coral); }
+.lead { margin: 0 0 2rem; max-width: 34rem; color: var(--apagado); font-size: 1.2rem; }
+
+.dl { display: grid; gap: .8rem; max-width: 34rem; }
+.dl__card {
+  position: relative; display: flex; align-items: center; gap: 1rem;
+  padding: 1rem 1.2rem; border-radius: 1.6rem; text-decoration: none; color: var(--texto);
+  background: var(--panel); border: 2px solid var(--borde); border-left: 8px solid var(--cielo);
+  transition: transform .12s, border-color .12s;
+}
+.dl__card--android { border-left-color: var(--coral); }
+.dl__card:hover { transform: translateY(-2px); border-color: var(--apagado); }
+.dl__card:focus-visible { outline: 3px solid var(--sol); outline-offset: 3px; }
+.dl__icon {
+  flex: none; width: 3.4rem; height: 3.4rem; border-radius: 50%; display: grid; place-items: center;
+  background: var(--cielo); color: var(--ink);
+}
+.dl__card--android .dl__icon { background: var(--coral); }
+.dl__text { display: grid; }
+.dl__text b { font-size: 1.2rem; font-stretch: 108%; }
+.dl__text small { color: var(--apagado); font-size: .92rem; }
+.dl__badge { display: none; }
+/* La descarga que toca en este dispositivo */
+.dl__card--pick { background: var(--texto); color: var(--ink); border-color: var(--texto); }
+.dl__card--pick .dl__text small { color: #3a4373; }
+.dl__card--pick .dl__badge {
+  display: block; position: absolute; top: -.75rem; right: 1.2rem;
+  padding: .15rem .7rem; border-radius: 99px; background: var(--menta); color: var(--ink);
+  font-size: .78rem; font-weight: 850;
+}
+.dl__note { margin: 1rem 0 0; max-width: 34rem; color: var(--texto); font-weight: 650; }
+.dl__meta { margin: .9rem 0 0; color: var(--apagado); font-size: .92rem; }
+
+.hero__phones { position: relative; height: 36rem; }
+.phone {
+  position: absolute; width: 15.5rem; border-radius: 2.4rem;
+  border: 9px solid #1c2557; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .7), 0 0 0 2px var(--borde);
+  background: var(--noche);
+}
+.phone--front { right: 9%; top: 0; transform: rotate(3deg); }
+.phone--back { left: 2%; top: 3.5rem; transform: rotate(-7deg); opacity: .9; }
+
+@media (max-width: 56rem) {
+  .hero { grid-template-columns: 1fr; gap: 1rem; padding-top: 1.5rem; }
+  .hero__phones { height: 26rem; max-width: 26rem; margin: 1rem auto 0; width: 100%; }
+  .phone { width: 11.5rem; }
+  .phone--front { right: 6%; }
+  .phone--back { left: 6%; top: 2.5rem; }
+}
+
+/* ---------- Secciones ---------- */
+.sec { max-width: var(--ancho); margin: 0 auto; padding: 4.5rem var(--lado); }
+.sec h2 { font-size: clamp(2rem, 4.6vw, 3.4rem); margin-bottom: 3rem; max-width: 40rem; }
+
+/* Una línea de metro vertical con sus paradas */
+.line { position: relative; display: grid; gap: 4rem; padding-left: 3.6rem; }
+.line::before {
+  content: ""; position: absolute; left: 1.15rem; top: 1rem; bottom: 1rem; width: 10px; border-radius: 10px;
+  background: linear-gradient(var(--coral) 0 33%, var(--cielo) 33% 66%, var(--sol) 66%);
+}
+.stop { --c: var(--coral); position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2.5rem; align-items: center; }
+.stop--cielo { --c: var(--cielo); }
+.stop--sol { --c: var(--sol); }
+.stop__num {
+  position: absolute; left: -3.6rem; top: -.2rem; width: 2.9rem; height: 2.9rem; border-radius: 50%;
+  display: grid; place-items: center; background: var(--c); color: var(--ink);
+  font-weight: 900; font-size: 1.2rem; box-shadow: 0 0 0 6px var(--noche);
+}
+.stop__text { position: relative; max-width: 32rem; }
+.stop h3 { font-size: 1.9rem; margin-bottom: .8rem; }
+.stop p { margin: 0 0 .8rem; color: var(--apagado); }
+.stop p b { color: var(--texto); }
+.stop__small { font-size: .95rem; padding-left: .9rem; border-left: 4px solid var(--c); }
+.shot {
+  width: 15rem; border-radius: 1.8rem; border: 2px solid var(--borde);
+  box-shadow: 0 24px 50px -24px rgba(0, 0, 0, .8);
+}
+.shot--wide { width: 26rem; border-radius: 1.2rem; }
+@media (max-width: 52rem) {
+  .stop { grid-template-columns: 1fr; gap: 1.5rem; }
+  .shot { width: min(15rem, 70%); }
+  .shot--wide { width: 100%; }
+}
+
+/* ---------- Cómo empezar: recorrido de cuatro paradas ---------- */
+#empezar { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 3rem; }
+#empezar .kicker, #empezar h2 { grid-column: 1 / -1; }
+.route { list-style: none; margin: 0; padding: 0; counter-reset: parada; display: grid; gap: 1.2rem; }
+.route__stop {
+  counter-increment: parada; position: relative; padding: 1.3rem 1.4rem 1.3rem 4.6rem;
+  border-radius: 1.6rem; background: var(--panel); border: 2px solid var(--borde); border-left: 8px solid var(--cielo);
+}
+.route__stop::before {
+  content: counter(parada); position: absolute; left: 1.1rem; top: 1.2rem;
+  width: 2.5rem; height: 2.5rem; border-radius: 50%; display: grid; place-items: center;
+  background: var(--cielo); color: var(--ink); font-weight: 900;
+}
+/* el tramo de línea entre parada y parada */
+.route__stop:not(:last-child)::after {
+  content: ""; position: absolute; left: 2.15rem; top: 3.9rem; bottom: -1.4rem; width: 6px; border-radius: 6px;
+  background: var(--cielo); opacity: .45;
+}
+.route__stop:last-child { border-left-color: var(--menta); }
+.route__stop:last-child::before { background: var(--menta); }
+.route h3 { font-size: 1.3rem; margin-bottom: .4rem; font-stretch: 110%; }
+.route p { margin: 0; color: var(--apagado); }
+.route p b { color: var(--texto); }
+.route__fig { margin: 0; align-self: start; position: sticky; top: 2rem; }
+.route__fig figcaption { margin-top: .9rem; max-width: 15rem; color: var(--apagado); font-size: .92rem; }
+@media (max-width: 52rem) {
+  #empezar { grid-template-columns: 1fr; }
+  .route__fig { position: static; margin-top: 2rem; }
+}
+
+/* ---------- Preguntas ---------- */
+.faq { display: grid; gap: .8rem; max-width: 50rem; }
+.faq details { border-radius: 1.4rem; background: var(--panel); border: 2px solid var(--borde); border-left: 8px solid var(--sol); }
+.faq summary {
+  cursor: pointer; list-style: none; padding: 1.1rem 3.4rem 1.1rem 1.3rem; position: relative;
+  font-weight: 800; font-size: 1.12rem;
+}
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after {
+  content: "+"; position: absolute; right: 1.2rem; top: 50%; transform: translateY(-50%);
+  width: 1.9rem; height: 1.9rem; border-radius: 50%; display: grid; place-items: center;
+  background: var(--sol); color: var(--ink); font-weight: 900; font-size: 1.3rem; line-height: 1;
+}
+.faq details[open] summary::after { content: "−"; }
+.faq summary:focus-visible { outline: 3px solid var(--sol); outline-offset: 2px; border-radius: 1.2rem; }
+.faq p { margin: 0; padding: 0 1.3rem 1.2rem; color: var(--apagado); }
+.faq p b { color: var(--texto); }
+
+/* ---------- Pie ---------- */
+.foot { max-width: var(--ancho); margin: 0 auto; padding: 2.5rem var(--lado) calc(2.5rem + env(safe-area-inset-bottom)); border-top: 2px solid var(--borde); color: var(--apagado); font-size: .95rem; }
+.foot p { margin: 0; }

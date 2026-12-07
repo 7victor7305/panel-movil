@@ -5,7 +5,7 @@
 [![Descargar para Windows](https://img.shields.io/badge/Descargar-Windows-0a1030?style=for-the-badge&logo=windows)](https://github.com/7victor7305/panel-movil/releases/latest/download/PanelMovil-Setup.exe)
 [![Descargar para Android](https://img.shields.io/badge/Descargar-Android-ff5c4d?style=for-the-badge&logo=android&logoColor=white)](https://github.com/7victor7305/panel-movil/releases/latest/download/PanelMovil.apk)
 
-Todas las versiones: [Releases](https://github.com/7victor7305/panel-movil/releases).
+Web: **https://7victor7305.github.io/panel-movil/** · Todas las versiones: [Releases](https://github.com/7victor7305/panel-movil/releases).
 
 ## Qué hace
 
