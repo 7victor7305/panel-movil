@@ -27,6 +27,7 @@
     <nav class="pc__tabs" role="tablist" aria-label="Secciones">
       <button type="button" class="pc__tab pc__tab--phones" role="tab" id="tabPhones" data-tab="phones" aria-controls="viewPhones" aria-selected="true">Móviles</button>
       <button type="button" class="pc__tab pc__tab--shortcuts" role="tab" id="tabShortcuts" data-tab="shortcuts" aria-controls="viewShortcuts" aria-selected="false" tabindex="-1">Accesos</button>
+      <button type="button" class="pc__tab pc__tab--account" role="tab" id="tabAccount" data-tab="account" aria-controls="viewAccount" aria-selected="false" tabindex="-1">Cuenta</button>
     </nav>
 
     <main class="pc__cols" id="viewPhones" role="tabpanel" aria-labelledby="tabPhones">
@@ -160,6 +161,56 @@
         </form>
       </section>
     </main>
+
+    <!-- Cuenta: usar el panel fuera de casa (Supabase) -->
+    <main class="pc__cols cu" id="viewAccount" role="tabpanel" aria-labelledby="tabAccount" hidden>
+      <section class="pc__card cu__card" aria-labelledby="hCu">
+        <h2 id="hCu">Tu cuenta</h2>
+
+        <!-- Sin sesión -->
+        <form id="cuForm" autocomplete="on" novalidate hidden>
+          <p class="pc__lead">Con una cuenta, tus móviles podrán ver este ordenador <b>desde fuera de casa</b>. Usa el mismo correo en el ordenador y en el móvil.</p>
+          <label class="field">
+            <span class="field__label">Correo</span>
+            <input id="cuEmail" type="email" autocomplete="username" spellcheck="false" maxlength="200" placeholder="tu@correo.com">
+          </label>
+          <label class="field">
+            <span class="field__label">Contraseña</span>
+            <input id="cuPass" type="password" autocomplete="current-password" maxlength="200" placeholder="Al menos 8 caracteres">
+          </label>
+          <p class="form__error" id="cuError" role="alert"></p>
+          <div class="cu__actions">
+            <button type="submit" class="btn btn--main" id="cuLogin">Iniciar sesión</button>
+            <button type="button" class="btn" id="cuSignup">Crear cuenta</button>
+          </div>
+          <p class="cu__foot">La contraseña no se guarda en este ordenador: solo la sesión, cifrada por Windows.</p>
+        </form>
+
+        <!-- Con sesión -->
+        <div id="cuIn" hidden>
+          <p class="cu__who"><span class="cu__label">Has entrado como</span><b id="cuWho"></b></p>
+          <button type="button" class="btn btn--danger cu__out" id="cuLogout">Cerrar sesión</button>
+          <p class="cu__foot">Al cerrar sesión, este ordenador sale de tu cuenta y deja de verse desde fuera.</p>
+        </div>
+      </section>
+
+      <section class="pc__card cu__card cu__card--remote" aria-labelledby="hRemote">
+        <h2 id="hRemote">Fuera de casa</h2>
+        <label class="cu__switch">
+          <input type="checkbox" id="cuToggle" role="switch">
+          <span class="cu__track" aria-hidden="true"></span>
+          <span class="cu__switchtext">Permitir usar el panel fuera de casa</span>
+        </label>
+        <p class="cu__state" id="cuState" role="status"><span class="cu__dot"></span><span id="cuStateText">Apagado</span></p>
+        <p class="cu__detail" id="cuDetail"></p>
+        <ol class="steps">
+          <li>Inicia sesión aquí y enciende el interruptor.</li>
+          <li>En la app del móvil, entra en <b>Mis ordenadores › Fuera de casa</b> con el mismo correo.</li>
+          <li>Los móviles tienen que estar <b>vinculados con el QR</b> en casa antes.</li>
+        </ol>
+        <p class="cu__foot">Por ahora el móvil solo ve si este ordenador está en línea. Las órdenes desde fuera llegarán en la siguiente versión.</p>
+      </section>
+    </main>
   </div>
 
   <dialog class="ac__apps" id="appsDialog" aria-labelledby="hApps">
@@ -177,5 +228,6 @@
   <script src="/icons.js"></script>
   <script src="/pc/pc.js"></script>
   <script src="/pc/accesos.js"></script>
+  <script src="/pc/cuenta.js"></script>
 </body>
 </html>

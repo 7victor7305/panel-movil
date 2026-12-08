@@ -31,6 +31,7 @@
     screen = which;
     document.querySelectorAll('.screen').forEach((s) => { s.hidden = s.id !== 'screen' + which[0].toUpperCase() + which.slice(1); });
     window.scrollTo(0, 0);
+    emit('screen', which);
   }
   function setStatus(kind, text) {
     statusEl.className = 'status ' + kind;
@@ -59,6 +60,7 @@
     get connected() { return authed; },
     native: NATIVE,
     select, rename, forget, pairFromUrl,
+    emitCloud() { emit('cloud', {}); }, // la cuenta o el "en línea" han cambiado (cloud.js)
   };
   window.addEventListener('popstate', () => { const fn = layers.pop(); if (fn) fn(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && layers.length) history.back(); });

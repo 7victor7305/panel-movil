@@ -19,6 +19,7 @@ const dialog = require('./lib/dialog');
 const pairing = require('./lib/pairing');
 const network = require('./lib/network');
 const tray = require('./lib/tray');
+const cloud = require('./lib/cloud');
 const { PACKAGED, APP_DIR, DATA_DIR } = require('./lib/paths');
 const { version: VERSION } = require('./package.json');
 
@@ -405,6 +406,13 @@ function handlePcShortcuts(ws, msg) {
       send(ws, { type: 'apps', reqId, apps: entries.map(({ name, path: target }) => ({ name, path: target })) });
     },
   };
+  // Cuenta de Supabase (pestaña «Cuenta»): la contraseña solo pasa por aquí, no se guarda
+  Object.assign(jobs, {
+    cloud_login: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.signIn(msg.email, msg.password, false)) }),
+    cloud_signup: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.signIn(msg.email, msg.password, true)) }),
+    cloud_logout: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.signOut()) }),
+    cloud_toggle: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.setEnabled(msg.on === true)) }),
+  });
   if (!Object.hasOwn(jobs, msg.type)) return false;
   Promise.resolve().then(jobs[msg.type]).catch((err) => {
     console.error('  ! Error:', err && err.message);
@@ -442,7 +450,9 @@ pcWss.on('connection', (ws) => {
   });
   pushPc();
   sendShortcuts(ws);
+  send(ws, cloud.getStatus());
 });
+cloud.on('change', () => { const st = cloud.getStatus(); for (const c of pcWss.clients) send(c, st); });
 
 // ¿Ha cambiado la dirección (otra WiFi, router reiniciado...)?
 async function checkAddress() {
@@ -483,7 +493,10 @@ async function start() {
     console.log(`  Si no aparece, abre en este ordenador:  http://localhost:${PORT}/pc/`);
     console.log('\n  Para pararlo: icono de la bandeja (junto al reloj) > Salir, o Ctrl + C\n');
     if (!BACKGROUND) openWindow();
-    tray.start({ open: openWindow, quit: () => process.exit(0) }, { hello: PACKAGED && !BACKGROUND });
+    tray.start({ open: openWindow, quit: () => cloud.shutdown().finally(() => process.exit(0)) }, { hello: PACKAGED && !BACKGROUND });
+    // Conexión desde fuera de casa: si está apagada o no hay sesión, no se conecta a nada
+    cloud.start({ computerId: pairing.computerId, version: VERSION })
+      .catch((err) => console.error('  ! Aviso de la conexión remota:', err && err.message));
   });
 }
 

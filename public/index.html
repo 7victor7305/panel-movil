@@ -46,7 +46,49 @@
     <ul class="pc-list" id="pcList"></ul>
     <button class="addtile addtile--wide" type="button" data-scan id="pcAdd">Añadir: foto a su código QR</button>
     <p class="welcome__error" id="pcError" role="alert"></p>
+
+    <!-- Ordenadores de la cuenta que este móvil aún no tiene vinculados (solo en la app) -->
+    <section class="acct-pcs" id="acctPcs" hidden aria-labelledby="hAcctPcs">
+      <h2 class="acct__h" id="hAcctPcs">En tu cuenta, sin vincular aquí</h2>
+      <ul class="pc-list" id="acctPcList"></ul>
+    </section>
+
+    <!-- Cuenta: usar el panel fuera de casa (solo en la app) -->
+    <section class="acct" id="acct" hidden aria-labelledby="hAcct">
+      <h2 class="acct__h" id="hAcct">Fuera de casa</h2>
+      <div id="acctOut">
+        <p class="acct__text">Entra con la <b>misma cuenta</b> que en el ordenador para saber si está en línea aunque no estés en casa.</p>
+        <button class="btn btn--main acct__btn" type="button" id="acctOpen">Iniciar sesión</button>
+      </div>
+      <div id="acctIn" hidden>
+        <p class="acct__who"><span>Has entrado como</span><b id="acctWho"></b></p>
+        <button class="btn btn--danger" type="button" id="acctLogout">Cerrar sesión</button>
+      </div>
+    </section>
   </main>
+
+  <!-- Iniciar sesión o crear cuenta (solo en la app) -->
+  <div class="sheet" id="acctSheet" hidden>
+    <div class="sheet__back" id="acctBack"></div>
+    <form class="sheet__panel" id="acctForm" autocomplete="on" novalidate>
+      <h2>Tu cuenta</h2>
+      <p class="acct__text">Usa el mismo correo y contraseña que en la pestaña «Cuenta» del ordenador.</p>
+      <label class="field">
+        <span class="field__label">Correo</span>
+        <input id="acctEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="tu@correo.com">
+      </label>
+      <label class="field">
+        <span class="field__label">Contraseña</span>
+        <input id="acctPass" type="password" autocomplete="current-password" maxlength="200" placeholder="Al menos 8 caracteres" enterkeyhint="go">
+      </label>
+      <p class="form__error" id="acctError" role="alert"></p>
+      <div class="acct__actions">
+        <button type="submit" class="btn btn--main" id="acctLogin">Iniciar sesión</button>
+        <button type="button" class="btn" id="acctSignup">Crear cuenta</button>
+      </div>
+      <button type="button" class="btn acct__cancel" id="acctCancel">Cancelar</button>
+    </form>
+  </div>
 
   <!-- Lector de QR con la cámara en directo (en la app de Android) -->
   <div class="scan" id="qrScanner" hidden>
@@ -262,6 +304,8 @@
   <script src="/sha256.js"></script>
   <script src="/icons.js"></script>
   <script src="/app.js"></script>
+  <script src="/cloud-config.js"></script>
+  <script src="/cloud.js"></script>
   <script src="/computers.js"></script>
   <script src="/shortcuts.js"></script>
   <script src="/music.js"></script>

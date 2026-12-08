@@ -237,7 +237,7 @@ h1 {
 
 .field { display: block; margin-bottom: 1.1rem; }
 .field__label { display: block; margin-bottom: .45rem; color: var(--apagado); font-size: .9rem; font-weight: 700; }
-input[type="text"], input[type="url"] {
+input[type="text"], input[type="url"], input[type="email"], input[type="password"] {
   width: 100%; min-height: 3.4rem; padding: 0 1rem; border-radius: 1.1rem;
   background: var(--noche); border: 2px solid var(--borde); color: var(--texto);
   font: 600 1.05rem var(--font); user-select: text; -webkit-user-select: text;
@@ -477,6 +477,34 @@ input:focus-visible { outline: 3px solid var(--texto); outline-offset: 2px; }
 .pc-item__form input { min-width: 0; }
 .pc-item__form .btn { flex: none; }
 .addtile--wide { width: 100%; min-height: 4.4rem; }
+
+/* Dónde está cada ordenador: en casa (menta), por internet (cielo) o desconectado */
+.reach {
+  display: inline-flex; align-items: center; gap: .4rem; margin-top: .45rem; padding: .2rem .7rem .2rem .55rem;
+  border-radius: 99px; font-size: .82rem; font-weight: 800; background: var(--noche); border: 2px solid var(--borde); color: var(--apagado);
+}
+.reach::before { content: ""; width: .6rem; height: .6rem; border-radius: 50%; background: var(--borde); }
+.reach--home { border-color: var(--menta); color: var(--texto); }
+.reach--home::before { background: var(--menta); }
+.reach--online { border-color: var(--cielo); color: var(--texto); }
+.reach--online::before { background: var(--cielo); }
+
+/* Cuenta (Mis ordenadores, solo en la app) */
+.acct, .acct-pcs { margin-top: 1.6rem; }
+.acct { padding: 1.2rem; border-radius: 1.6rem; background: var(--panel); border: 2px solid var(--borde); border-left: 8px solid var(--cielo); }
+.acct__h { margin: 0 0 .8rem; font-size: 1.25rem; font-weight: 850; font-stretch: 112%; }
+.acct__text { margin: 0 0 1rem; color: var(--apagado); }
+.acct__text b { color: var(--texto); }
+.acct__btn { width: 100%; }
+.acct__who { margin: 0; padding: .8rem 1rem; border-radius: 1.1rem; background: var(--noche); border: 2px solid var(--borde); }
+.acct__who span { display: block; color: var(--apagado); font-size: .85rem; font-weight: 700; }
+.acct__who b { font-size: 1.05rem; overflow-wrap: anywhere; }
+.acct__actions { display: grid; grid-template-columns: 1.3fr 1fr; gap: .6rem; }
+.acct__cancel { width: 100%; margin-top: .6rem; border-color: transparent; color: var(--apagado); }
+.acct .form__error:empty, #acctSheet .form__error:empty { min-height: 0; }
+.pc-item--cloud { border-left-color: var(--cielo); border-style: dashed; border-left-style: solid; }
+.pc-item--cloud .pc-item__main { min-height: 0; }
+.pc-item--cloud .pc-item__ic { background: transparent; border: 2px dashed var(--cielo); color: var(--cielo); }
 
 /* ---------- Lector de QR en directo (app de Android) ---------- */
 .scan { position: fixed; inset: 0; z-index: 40; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; }

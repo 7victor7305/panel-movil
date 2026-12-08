@@ -76,6 +76,8 @@
       sub.textContent = c.revoked ? 'Desvinculado: escanea otra vez'
         : here && P.connected ? 'Conectado ahora' : 'Toca para conectar';
       text.append(name, sub);
+      const where = CLOUD && !c.revoked ? CLOUD.where(c.id) : null;
+      if (where) text.append(reach(where));
       main.append(ic, text);
 
       const actions = document.createElement('div');
@@ -99,6 +101,104 @@
       li.append(main, actions);
       list.append(li);
     }
+    renderAccount();
+  }
+
+  // ---------- Cuenta y "fuera de casa" (solo en la app de Android) ----------
+  const CLOUD = P.cloud && P.cloud.enabled ? P.cloud : null;
+  const REACH = { home: 'En casa', online: 'En línea por internet', off: 'Desconectado' };
+  function reach(where) {
+    const s = document.createElement('span');
+    s.className = 'reach reach--' + where;
+    s.textContent = REACH[where];
+    return s;
+  }
+
+  function renderAccount() {
+    $('acct').hidden = !CLOUD;
+    if (!CLOUD) return;
+    const mail = CLOUD.email;
+    $('acctOut').hidden = !!mail;
+    $('acctIn').hidden = !mail;
+    $('acctWho').textContent = mail || '';
+    if (!mail) disarmLogout();
+
+    // Ordenadores de la cuenta que este móvil aún no tiene: se ven, pero hay que vincularlos en casa
+    const extra = mail ? CLOUD.unpaired() : [];
+    $('acctPcs').hidden = !extra.length;
+    const ul = $('acctPcList');
+    ul.textContent = '';
+    for (const r of extra) {
+      const li = document.createElement('li');
+      li.className = 'pc-item pc-item--cloud';
+      const row = document.createElement('div');
+      row.className = 'pc-item__main';
+      const ic = document.createElement('span');
+      ic.className = 'pc-item__ic';
+      ic.innerHTML = I.svg('monitor', 28);
+      const text = document.createElement('span');
+      text.className = 'pc-item__text';
+      const name = document.createElement('b');
+      name.textContent = r.name || 'Ordenador';
+      const sub = document.createElement('small');
+      sub.textContent = 'Vincúlalo con el QR estando en casa para poder usarlo desde fuera.';
+      text.append(name, sub, reach(r.online ? 'online' : 'off'));
+      row.append(ic, text);
+      li.append(row);
+      ul.append(li);
+    }
+  }
+
+  if (CLOUD) {
+    P.on('cloud', () => { if (P.screen === 'computers' && !renaming) render(); });
+
+    const sheet = $('acctSheet');
+    let busy = false;
+    const closeSheet = () => { sheet.hidden = true; $('acctPass').value = ''; };
+    $('acctOpen').addEventListener('click', () => {
+      $('acctError').textContent = '';
+      sheet.hidden = false;
+      P.openLayer(closeSheet);
+      $('acctEmail').focus();
+    });
+    $('acctBack').addEventListener('click', () => P.closeLayer());
+    $('acctCancel').addEventListener('click', () => P.closeLayer());
+
+    async function go(create) {
+      if (busy) return;
+      busy = true;
+      ['acctLogin', 'acctSignup'].forEach((id) => { $(id).disabled = true; });
+      $('acctError').textContent = create ? 'Creando la cuenta…' : 'Entrando…';
+      const error = await CLOUD.signIn($('acctEmail').value, $('acctPass').value, create);
+      busy = false;
+      ['acctLogin', 'acctSignup'].forEach((id) => { $(id).disabled = false; });
+      $('acctError').textContent = error || '';
+      if (error) return;
+      P.closeLayer();
+      CLOUD.refresh(true);
+    }
+    $('acctForm').addEventListener('submit', (e) => { e.preventDefault(); go(false); });
+    $('acctSignup').addEventListener('click', () => go(true));
+
+    $('acctLogout').addEventListener('click', () => {
+      if (!outArmed) {
+        outArmed = true;
+        $('acctLogout').classList.add('armed');
+        $('acctLogout').textContent = '¿Seguro? Toca otra vez';
+        outTimer = setTimeout(disarmLogout, 4000);
+        return;
+      }
+      disarmLogout();
+      CLOUD.signOut();
+    });
+  }
+  // «Cerrar sesión» pide un segundo toque, como «Quitar»
+  let outArmed = false, outTimer = null;
+  function disarmLogout() {
+    clearTimeout(outTimer);
+    outArmed = false;
+    $('acctLogout').classList.remove('armed');
+    $('acctLogout').textContent = 'Cerrar sesión';
   }
 
   // ---------- Leer el QR haciendo una foto ----------
