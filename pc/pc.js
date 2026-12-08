@@ -1,4 +1,5 @@
-// Ventana del ordenador: "Vincular móvil" (QR o enlace) y los móviles emparejados.
+// Ventana del ordenador: pestañas, "Vincular móvil" (QR o enlace) y los móviles emparejados.
+// La conexión es una sola: lo de los accesos (accesos.js) la usa a través de window.PC.
 (() => {
   const $ = (id) => document.getElementById(id);
   const qr = $('qr'), count = $('count'), devs = $('devs');
@@ -7,13 +8,41 @@
   let expired = false;   // el último código caducó sin usarse
   let cancelled = false; // ...o se anuló a propósito
 
-  function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+  const listeners = {};
+  const emit = (type, msg) => { for (const fn of listeners[type] || []) fn(msg); };
+  function send(obj) {
+    if (!ws || ws.readyState !== 1) return false;
+    ws.send(JSON.stringify(obj));
+    return true;
+  }
+  window.PC = { send, on: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); } };
+
+  const tabs = [...document.querySelectorAll('[data-tab]')];
+  function showTab(name) {
+    for (const t of tabs) {
+      const on = t.dataset.tab === name;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      $(t.getAttribute('aria-controls')).hidden = !on;
+    }
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => showTab(t.dataset.tab));
+    t.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const next = tabs[(i + 1) % tabs.length];
+      showTab(next.dataset.tab);
+      next.focus();
+    });
+  });
 
   function connect() {
     ws = new WebSocket(`ws://${location.host}/pc-ws`);
     ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type !== 'state') return emit(msg.type, msg);
       const before = state;
-      state = JSON.parse(ev.data);
+      state = msg;
       if (state.link) expired = cancelled = false;
       else if (before && before.link && !state.lastPaired && !cancelled) expired = true;
       deadline = Date.now() + state.expiresIn;
@@ -21,6 +50,7 @@
       render();
     };
     ws.onclose = () => {
+      emit('offline');
       setStatus('off', 'Parado');
       state = null;
       $('active').hidden = true;
@@ -104,7 +134,7 @@
       const b = document.createElement('b');
       b.textContent = d.name;
       const small = document.createElement('small');
-      small.textContent = d.online ? 'Conectado ahora' : `Última vez: ${when(d.lastSeen)}`;
+      small.textContent = d.remote ? 'Conectado ahora por internet' : d.online ? 'Conectado ahora' : `Última vez: ${when(d.lastSeen)}`;
       text.append(b, small);
       const btn = document.createElement('button');
       btn.className = 'btn btn--danger' + (armed === d.id ? ' armed' : '');
@@ -136,5 +166,6 @@
     setTimeout(() => { $('copy').textContent = 'Copiar enlace'; }, 2500);
   });
   $('dismiss').addEventListener('click', () => send({ type: 'dismiss_change' }));
-  connect();
+  // Se conecta cuando ya han cargado todos los guiones, para no perder ningún aviso
+  document.addEventListener('DOMContentLoaded', connect);
 })();

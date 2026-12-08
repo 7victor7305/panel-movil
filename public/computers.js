@@ -33,8 +33,8 @@
 
   function render() {
     list.textContent = '';
-    // "Atrás" solo tiene sentido si se ha llegado desde el panel
-    $('pcBack').hidden = !P.currentId;
+    // "Atrás": al panel, o a la bienvenida si aún no hay ningún ordenador vinculado
+    $('pcBack').hidden = !P.currentId && !!P.computers.length;
     for (const c of P.computers) {
       const here = c.id === P.currentId;
       const li = document.createElement('li');
@@ -74,8 +74,10 @@
       name.textContent = c.name;
       const sub = document.createElement('small');
       sub.textContent = c.revoked ? 'Desvinculado: escanea otra vez'
-        : here && P.connected ? 'Conectado ahora' : 'Toca para conectar';
+        : here && P.remote ? 'Conectado ahora por internet' : here && P.connected ? 'Conectado ahora' : 'Toca para conectar';
       text.append(name, sub);
+      const where = CLOUD && !c.revoked ? CLOUD.where(c.id) : null;
+      if (where) text.append(reach(where));
       main.append(ic, text);
 
       const actions = document.createElement('div');
@@ -99,6 +101,192 @@
       li.append(main, actions);
       list.append(li);
     }
+    renderAccount();
+  }
+
+  // ---------- Cuenta y "fuera de casa" (solo en la app de Android) ----------
+  const CLOUD = P.cloud && P.cloud.enabled ? P.cloud : null;
+  const REACH = { home: 'En casa', online: 'En línea por internet', off: 'Desconectado' };
+  function reach(where) {
+    const s = document.createElement('span');
+    s.className = 'reach reach--' + where;
+    s.textContent = REACH[where];
+    return s;
+  }
+
+  function renderAccount() {
+    $('acct').hidden = !CLOUD;
+    if (!CLOUD) return;
+    const mail = CLOUD.email;
+    $('acctOut').hidden = !!mail;
+    $('acctIn').hidden = !mail;
+    $('acctWho').textContent = mail || '';
+    if (!mail) { disarmLogout(); disarmDelete(); }
+
+    // Ordenadores de la cuenta que este móvil aún no tiene: se ven, pero hay que vincularlos en casa
+    const extra = mail ? CLOUD.unpaired() : [];
+    $('acctPcs').hidden = !extra.length;
+    const ul = $('acctPcList');
+    ul.textContent = '';
+    for (const r of extra) {
+      const li = document.createElement('li');
+      li.className = 'pc-item pc-item--cloud';
+      const row = document.createElement('div');
+      row.className = 'pc-item__main';
+      const ic = document.createElement('span');
+      ic.className = 'pc-item__ic';
+      ic.innerHTML = I.svg('monitor', 28);
+      const text = document.createElement('span');
+      text.className = 'pc-item__text';
+      const name = document.createElement('b');
+      name.textContent = r.name || 'Ordenador';
+      const sub = document.createElement('small');
+      sub.textContent = 'Vincúlalo con el QR estando en casa para poder usarlo desde fuera.';
+      text.append(name, sub, reach(r.online ? 'online' : 'off'));
+      row.append(ic, text);
+      li.append(row);
+      ul.append(li);
+    }
+  }
+
+  // En la bienvenida: entrar en la cuenta sin haber vinculado nada (para usarlo hace falta el QR una vez)
+  function renderWelcome() {
+    $('welcomeAcct').hidden = !CLOUD;
+    if (!CLOUD) return;
+    const mail = CLOUD.email;
+    $('welcomeOut').hidden = !!mail;
+    $('welcomeIn').hidden = !mail;
+    $('welcomeWho').textContent = mail || '';
+  }
+  function seeAccount() { // de la bienvenida a Mis ordenadores ("Atrás" vuelve)
+    renaming = armed = null;
+    P.show('computers');
+    P.openLayer(() => { if (!P.computers.length) P.show('welcome'); });
+    render();
+  }
+
+  if (CLOUD) {
+    P.on('cloud', () => {
+      if (P.screen === 'computers' && !renaming) render();
+      renderWelcome();
+    });
+    P.on('screen', (which) => { if (which === 'welcome') renderWelcome(); });
+    renderWelcome();
+
+    const sheet = $('acctSheet');
+    let busy = false, fromWelcome = false, mode = 'login';
+    const closeSheet = () => { sheet.hidden = true; ['acctPass', 'acctNew', 'acctCode'].forEach((id) => { $(id).value = ''; }); };
+    // Una sola hoja con cuatro usos: entrar, olvidé (1: pedir código; 2: código + nueva) y cambiar contraseña
+    const MODES = {
+      login: { title: 'Tu cuenta', lead: 'Usa el mismo correo y contraseña que en la pestaña «Cuenta» del ordenador.', go: 'Iniciar sesión' },
+      forgot: { title: 'Contraseña nueva', lead: 'Te mandamos un código de 6 cifras por correo para poner una contraseña nueva.', go: 'Enviar código' },
+      code: { title: 'Contraseña nueva', lead: 'Mira tu correo (también en «Spam») y escribe el código con tu contraseña nueva.', go: 'Guardar contraseña' },
+      password: { title: 'Cambiar contraseña', lead: 'Después, úsala también en el ordenador.', go: 'Guardar' },
+    };
+    function setMode(m) {
+      mode = m;
+      $('acctTitle').textContent = MODES[m].title;
+      $('acctLead').textContent = MODES[m].lead;
+      $('acctLogin').textContent = MODES[m].go;
+      $('acctEmailBox').hidden = m === 'password';
+      $('acctEmail').readOnly = m === 'code';
+      $('acctCodeBox').hidden = m !== 'code';
+      $('acctPassBox').hidden = m === 'forgot' || m === 'code';
+      $('acctPassLabel').textContent = m === 'password' ? 'Contraseña actual' : 'Contraseña';
+      $('acctNewBox').hidden = m !== 'code' && m !== 'password';
+      $('acctSignup').hidden = m !== 'login';
+      $('acctLogin').parentElement.classList.toggle('acct__actions--one', m !== 'login');
+      $('acctForgot').hidden = m !== 'login';
+      $('acctCancel').textContent = m === 'forgot' || m === 'code' ? 'Volver' : 'Cancelar';
+      $('acctError').textContent = '';
+    }
+    const openSheet = (m = 'login') => {
+      setMode(m);
+      sheet.hidden = false;
+      P.openLayer(closeSheet);
+      (m === 'password' ? $('acctPass') : $('acctEmail')).focus();
+    };
+    $('acctOpen').addEventListener('click', () => { fromWelcome = false; openSheet(); });
+    $('welcomeLogin').addEventListener('click', () => { fromWelcome = true; openSheet(); });
+    $('acctPwOpen').addEventListener('click', () => { $('acctOk').textContent = ''; fromWelcome = false; openSheet('password'); });
+    $('acctForgot').addEventListener('click', () => { setMode('forgot'); $('acctEmail').focus(); });
+    $('welcomeSee').addEventListener('click', seeAccount);
+    $('acctBack').addEventListener('click', () => P.closeLayer());
+    $('acctCancel').addEventListener('click', () => {
+      if (mode === 'code') return setMode('forgot');
+      if (mode === 'forgot') return setMode('login');
+      P.closeLayer();
+    });
+
+    async function go(create) {
+      if (busy) return;
+      busy = true;
+      ['acctLogin', 'acctSignup'].forEach((id) => { $(id).disabled = true; });
+      $('acctError').textContent = create ? 'Creando la cuenta…' : mode === 'forgot' ? 'Enviando…' : mode === 'login' ? 'Entrando…' : 'Guardando…';
+      const error = mode === 'forgot' ? await CLOUD.forgot($('acctEmail').value)
+        : mode === 'code' ? await CLOUD.reset($('acctEmail').value, $('acctCode').value, $('acctNew').value)
+        : mode === 'password' ? await CLOUD.changePassword($('acctPass').value, $('acctNew').value)
+        : await CLOUD.signIn($('acctEmail').value, $('acctPass').value, create);
+      busy = false;
+      ['acctLogin', 'acctSignup'].forEach((id) => { $(id).disabled = false; });
+      $('acctError').textContent = error || '';
+      if (error) return;
+      if (mode === 'forgot') { setMode('code'); $('acctCode').focus(); return; }
+      if (mode === 'password' || mode === 'code') $('acctOk').textContent = 'Contraseña cambiada.';
+      P.closeLayer();
+      if (fromWelcome && P.screen === 'welcome') setTimeout(seeAccount, 50); // tras cerrar la hoja
+      else CLOUD.refresh(true);
+    }
+    $('acctForm').addEventListener('submit', (e) => { e.preventDefault(); go(false); });
+    $('acctSignup').addEventListener('click', () => go(true));
+
+    $('acctLogout').addEventListener('click', () => {
+      if (!outArmed) {
+        outArmed = true;
+        $('acctLogout').classList.add('armed');
+        $('acctLogout').textContent = '¿Seguro? Toca otra vez';
+        outTimer = setTimeout(disarmLogout, 4000);
+        return;
+      }
+      disarmLogout();
+      CLOUD.signOut();
+    });
+  }
+  // «Borrar mi cuenta»: dos toques
+  let delArmed = false, delTimer = null;
+  function disarmDelete() {
+    clearTimeout(delTimer);
+    delArmed = false;
+    $('acctDelete').classList.remove('armed');
+    $('acctDelete').textContent = 'Borrar mi cuenta';
+  }
+  if (CLOUD) {
+    $('acctDelete').addEventListener('click', async () => {
+      if (!delArmed) {
+        delArmed = true;
+        $('acctDelete').classList.add('armed');
+        $('acctDelete').textContent = '¿Borrar para siempre? Toca otra vez';
+        $('acctOk').textContent = '';
+        delTimer = setTimeout(disarmDelete, 5000);
+        return;
+      }
+      disarmDelete();
+      $('acctDelete').disabled = true;
+      $('acctOk').textContent = 'Borrando…';
+      const error = await CLOUD.deleteAccount();
+      $('acctDelete').disabled = false;
+      $('acctOk').textContent = '';
+      notify(error || 'Cuenta borrada. Lo de casa sigue igual.');
+    });
+  }
+
+  // «Cerrar sesión» pide un segundo toque, como «Quitar»
+  let outArmed = false, outTimer = null;
+  function disarmLogout() {
+    clearTimeout(outTimer);
+    outArmed = false;
+    $('acctLogout').classList.remove('armed');
+    $('acctLogout').textContent = 'Cerrar sesión';
   }
 
   // ---------- Leer el QR haciendo una foto ----------

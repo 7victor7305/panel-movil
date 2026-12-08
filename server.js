@@ -15,9 +15,12 @@ const system = require('./lib/system');
 const browser = require('./lib/browse');
 const shortcuts = require('./lib/shortcuts');
 const media = require('./lib/media');
+const dialog = require('./lib/dialog');
 const pairing = require('./lib/pairing');
 const network = require('./lib/network');
 const tray = require('./lib/tray');
+const cloud = require('./lib/cloud');
+const remote = require('./lib/remote');
 const { PACKAGED, APP_DIR, DATA_DIR } = require('./lib/paths');
 const { version: VERSION } = require('./package.json');
 
@@ -146,7 +149,7 @@ const server = http.createServer((req, res) => {
 
 // ---------- WebSocket ----------
 const wss = new WebSocketServer({ noServer: true, maxPayload: 128 * 1024 });   // móviles
-const pcWss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 });   // ventana del ordenador
+const pcWss = new WebSocketServer({ noServer: true, maxPayload: 128 * 1024 }); // ventana del ordenador
 
 server.on('upgrade', (req, socket, head) => {
   const target = req.url === '/ws' ? wss
@@ -159,6 +162,7 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 function send(ws, obj) {
+  if (ws.remote) return ws.post(obj); // móvil conectado por internet (ver "Desde fuera de casa")
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(obj));
 }
 
@@ -177,15 +181,42 @@ function cleanIp(ip) {
   return (ip || '').replace(/^::ffff:/, '');
 }
 
-// ---------- Accesos rápidos y navegador de carpetas (solo para móviles ya identificados) ----------
-async function broadcastShortcuts() {
-  const items = await shortcuts.listWithStatus();
-  for (const c of wss.clients) if (c.authed) send(c, { type: 'shortcuts', items });
+// ---------- Accesos rápidos: una sola lista para los móviles y la ventana del ordenador ----------
+// Los envíos van en fila: así una lista antigua nunca llega después de una más nueva.
+let shortcutsQueue = Promise.resolve();
+function queueShortcuts(targets) {
+  shortcutsQueue = shortcutsQueue.then(async () => {
+    const items = await shortcuts.listWithStatus();
+    for (const c of targets()) send(c, { type: 'shortcuts', items });
+  }).catch((err) => console.error('  ! Error al enviar los accesos:', err && err.message));
+  return shortcutsQueue;
+}
+const sendShortcuts = (ws) => queueShortcuts(() => [ws]);
+const broadcastShortcuts = () => queueShortcuts(() => [...phones().filter((c) => c.authed), ...pcWss.clients]);
+
+// Guarda la lista (venga de donde venga) y la reparte. Devuelve el mensaje de error, o null si todo va bien.
+async function saveShortcuts(items, from) {
+  let clean;
+  try { clean = shortcuts.validateList(items); }
+  catch (err) {
+    if (err.userMessage) return err.message;
+    throw err;
+  }
+  shortcuts.save(clean);
+  console.log(`  ✎ Accesos rápidos guardados (${clean.length}) desde ${from}`);
+  await broadcastShortcuts();
+  return null;
+}
+
+async function runShortcut(id) {
+  const r = await shortcuts.open(String(id || ''));
+  console.log(`  ▶ ${r.ok ? 'Abierto' : 'No se pudo abrir'}: ${r.name || id}${r.ok ? '' : ' — ' + r.message}`);
+  return r;
 }
 
 // ---------- Música: solo trabaja mientras algún móvil mira esa pantalla ----------
 function mediaSubscribers() {
-  return [...wss.clients].filter((c) => c.authed && c.mediaSub && c.readyState === c.OPEN);
+  return phones().filter((c) => c.authed && c.mediaSub && c.readyState === c.OPEN);
 }
 function updateMediaActive() { media.setActive(mediaSubscribers().length > 0); }
 media.on('state', (st) => { for (const c of mediaSubscribers()) send(c, { type: 'media', ...st }); });
@@ -220,25 +251,16 @@ async function handleAuthed(ws, msg, ip) {
     case 'media_seek': media.command('seek', msg.pos); return;
 
     case 'shortcuts_get':
-      return send(ws, { type: 'shortcuts', items: await shortcuts.listWithStatus() });
+      return sendShortcuts(ws);
 
     case 'shortcuts_save': {
-      let clean;
-      try { clean = shortcuts.validateList(msg.items); }
-      catch (err) {
-        if (err.userMessage) return send(ws, { type: 'shortcuts_error', message: err.message });
-        throw err;
-      }
-      shortcuts.save(clean);
-      console.log(`  ✎ Accesos rápidos guardados (${clean.length}) desde ${ip}`);
-      return broadcastShortcuts();
+      const error = await saveShortcuts(msg.items, ip);
+      if (error) send(ws, { type: 'shortcuts_error', message: error });
+      return;
     }
 
-    case 'run': {
-      const r = await shortcuts.open(String(msg.id || ''));
-      console.log(`  ▶ ${r.ok ? 'Abierto' : 'No se pudo abrir'}: ${r.name || msg.id}${r.ok ? '' : ' — ' + r.message}`);
-      return send(ws, { type: 'run_result', id: msg.id, ...r });
-    }
+    case 'run':
+      return send(ws, { type: 'run_result', id: msg.id, ...(await runShortcut(msg.id)) });
 
     case 'browse': {
       try {
@@ -310,34 +332,107 @@ wss.on('connection', (ws, req) => {
       return;
     }
 
-    // --- Ya identificado ---
-    if (msg.type === 'unpair') { // "Quitar" desde el móvil
-      pairing.remove(ws.deviceId);
-      console.log(`  ○ Móvil desvinculado desde el propio móvil (${from})`);
-      ws.close(1000, 'unpair');
-      pushPc();
-      return;
-    }
-    if (msg.type === 'test') {
-      console.log(`  ● Botón de prueba pulsado (${from})`);
-      playBeepOnLaptop();
-      return send(ws, { type: 'test_ok', host: os.hostname(), time: new Date().toISOString() });
-    }
-
-    handleAuthed(ws, msg, from).catch((err) => {
-      console.error('  ! Error:', err && err.message);
-      send(ws, { type: 'error', message: 'Ha ocurrido un error en el portátil.' });
-    });
+    handlePhone(ws, msg, from);
   });
 });
 
-// ---------- Ventana del ordenador: código QR y móviles emparejados ----------
+// Órdenes de un móvil ya identificado: las mismas por la WiFi (/ws) y por internet (Supabase)
+function handlePhone(ws, msg, from) {
+  if (msg.type === 'unpair') { // "Quitar" desde el móvil
+    pairing.remove(ws.deviceId);
+    console.log(`  ○ Móvil desvinculado desde el propio móvil (${from})`);
+    ws.close(1000, 'unpair');
+    pushPc();
+    return;
+  }
+  if (msg.type === 'test') {
+    console.log(`  ● Botón de prueba pulsado (${from})`);
+    playBeepOnLaptop();
+    return send(ws, { type: 'test_ok', host: os.hostname(), time: new Date().toISOString() });
+  }
+
+  handleAuthed(ws, msg, from).catch((err) => {
+    console.error('  ! Error:', err && err.message);
+    send(ws, { type: 'error', message: 'Ha ocurrido un error en el portátil.' });
+  });
+}
+
+// ---------- Desde fuera de casa: móviles que llegan por internet (Supabase) ----------
+// Cada móvil conectado así es un "cliente" más, como los de /ws, para no repetir nada de lo de arriba.
+// Solo valen órdenes cifradas y firmadas con la clave de un móvil emparejado (lib/remote.js).
+const remoteClients = new Map(); // deviceId → cliente
+const REMOTE_IDLE_MS = 75 * 1000; // el móvil avisa cada 30 s; si calla más, se da por ido
+const REMOTE_MAX = 240 * 1024;   // Supabase (plan gratis) no deja pasar mensajes de más de 256 KB
+
+const phones = () => [...wss.clients, ...remoteClients.values()];
+
+function dropRemote(id) {
+  const rc = remoteClients.get(id);
+  if (!rc) return;
+  clearTimeout(rc.timer);
+  remoteClients.delete(id);
+  rc.readyState = 3;
+  updateMediaActive();
+  pushPc();
+}
+
+function remoteClient(device) {
+  let rc = remoteClients.get(device.id);
+  if (!rc) {
+    rc = {
+      remote: true, authed: true, deviceId: device.id, mediaSub: false, OPEN: 1, readyState: 1, timer: null,
+      post(obj) {
+        const d = pairing.find(this.deviceId);
+        if (!d || this.readyState !== 1) return;
+        let env = remote.seal(d, obj);
+        if (env.c.length > REMOTE_MAX) {
+          if (obj.type === 'media_cover') return; // sin carátula, pero la música sigue
+          const message = 'Es demasiado grande para mandarlo por internet.';
+          env = remote.seal(d, obj.type === 'browse_result' ? { type: 'browse_error', reqId: obj.reqId, message } : { type: 'error', message });
+        }
+        cloud.sendToPhones(env);
+      },
+      close() { dropRemote(this.deviceId); },
+    };
+    remoteClients.set(device.id, rc);
+  }
+  clearTimeout(rc.timer);
+  rc.timer = setTimeout(() => dropRemote(device.id), REMOTE_IDLE_MS);
+  return rc;
+}
+
+cloud.on('cmd', (envelope) => {
+  const r = remote.open(envelope);
+  if (!r) return; // sin firma buena de un móvil emparejado, repetida o dañada: ni se contesta
+  if (r.clock) { // firma buena pero la hora no cuadra: se le dice la nuestra (firmado) para que se ajuste
+    cloud.sendToPhones(remote.seal(r.device, { type: 'remote_clock', now: Date.now() }));
+    return;
+  }
+  const { device, msg } = r;
+  const isNew = !remoteClients.has(device.id);
+  const rc = remoteClient(device);
+  if (msg.type === 'hello') {
+    if (isNew) console.log(`  ✔ Móvil conectado por internet: ${device.name}`);
+    pairing.seen(device.id);
+    send(rc, { type: 'auth_ok', host: os.hostname(), address: ip ? `${ip}:${PORT}` : null, remote: true });
+    pushPc();
+    return;
+  }
+  if (msg.type === 'ping') return send(rc, { type: 'pong' });
+  if (msg.type === 'bye') return dropRemote(device.id);
+  handlePhone(rc, msg, 'internet');
+});
+// Sin conexión con Supabase, los móviles de fuera ya no nos oyen
+cloud.on('change', () => { if (!cloud.isOnline()) for (const id of [...remoteClients.keys()]) dropRemote(id); });
+
+// ---------- Ventana del ordenador: código QR, móviles emparejados y accesos rápidos ----------
 async function pcState() {
   const code = pairing.activeCode();
   // Un mismo enlace para el QR y para enviarlo: lleva el identificador del ordenador, su dirección y el código.
   // Lo que va tras "#" no viaja por la red: el código no queda en ningún registro.
   const url = code && ip ? `http://${ip}:${PORT}/vincular#id=${pairing.computerId}&c=${code.value}` : null;
   const online = new Set([...wss.clients].filter((c) => c.authed && c.readyState === c.OPEN).map((c) => c.deviceId));
+  const away = new Set([...remoteClients.keys()].filter((id) => !online.has(id)));
   return {
     type: 'state',
     name: os.hostname(),
@@ -347,7 +442,7 @@ async function pcState() {
     qr: url ? await QRCode.toString(url, { type: 'svg', margin: 2, errorCorrectionLevel: 'M' }) : null,
     apk: !!apkPath(),
     expiresIn: code ? code.expiresAt - Date.now() : 0,
-    devices: pairing.devices.map((d) => ({ ...d, online: online.has(d.id) })),
+    devices: pairing.devices.map((d) => ({ ...d, online: online.has(d.id) || away.has(d.id), remote: away.has(d.id) })),
     addressChanged,
     lastPaired,
   };
@@ -367,6 +462,44 @@ function freshCode() {
   expiryTimer = setTimeout(pushPc, code.expiresAt - Date.now() + 50);
 }
 
+// Lo que la ventana pide sobre los accesos. Devuelve false si el mensaje no va de esto.
+function handlePcShortcuts(ws, msg) {
+  const reqId = msg.reqId;
+  const jobs = {
+    shortcuts_get: () => sendShortcuts(ws),
+    shortcuts_save: async () => {
+      const error = await saveShortcuts(msg.items, 'el ordenador');
+      send(ws, error ? { type: 'shortcuts_error', reqId, message: error } : { type: 'shortcuts_saved', reqId });
+    },
+    shortcuts_test: async () => send(ws, { type: 'test_result', reqId, ...(await runShortcut(msg.id)) }),
+    pick_path: async () => {
+      const chosen = await dialog.pick(msg.kind);
+      send(ws, { type: 'picked', reqId, path: chosen || '', busy: chosen === null });
+    },
+    apps_get: async () => {
+      const { entries } = await browser.browse('apps:', 'program');
+      send(ws, { type: 'apps', reqId, apps: entries.map(({ name, path: target }) => ({ name, path: target })) });
+    },
+  };
+  // Cuenta de Supabase (pestaña «Cuenta»): la contraseña solo pasa por aquí, no se guarda
+  Object.assign(jobs, {
+    cloud_login: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.signIn(msg.email, msg.password, false)) }),
+    cloud_signup: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.signIn(msg.email, msg.password, true)) }),
+    cloud_logout: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.signOut()) }),
+    cloud_toggle: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.setEnabled(msg.on === true)) }),
+    cloud_forgot: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.forgot(msg.email)) }),
+    cloud_reset: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.reset(msg.email, msg.code, msg.password)) }),
+    cloud_password: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.changePassword(msg.current, msg.password)) }),
+    cloud_delete: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.deleteAccount()) }),
+  });
+  if (!Object.hasOwn(jobs, msg.type)) return false;
+  Promise.resolve().then(jobs[msg.type]).catch((err) => {
+    console.error('  ! Error:', err && err.message);
+    send(ws, { type: 'pc_error', reqId, request: msg.type, message: 'No se ha podido. Inténtalo otra vez.' });
+  });
+  return true;
+}
+
 // El código solo se crea al pulsar "Vincular móvil". Sigue valiendo aunque se cierre la ventana
 // (el enlace puede estar en el móvil mientras se instala la app), hasta que caduca, se usa o se anula.
 pcWss.on('connection', (ws) => {
@@ -374,11 +507,14 @@ pcWss.on('connection', (ws) => {
   ws.on('message', (raw) => {
     let msg;
     try { msg = JSON.parse(raw.toString()); } catch { return; }
-    if (!msg) return;
+    if (!msg || typeof msg.type !== 'string') return;
+    if (handlePcShortcuts(ws, msg)) return;
     if (msg.type === 'new_code') freshCode();
     else if (msg.type === 'cancel_code') { pairing.cancelCode(); lastPaired = null; }
     else if (msg.type === 'dismiss_change') addressChanged = false;
     else if (msg.type === 'unlink') {
+      const far = remoteClients.get(String(msg.id));
+      if (far) { send(far, { type: 'auth_fail', reason: 'unpaired' }); dropRemote(far.deviceId); }
       pairing.remove(String(msg.id));
       for (const c of wss.clients) {
         if (c.deviceId === msg.id) {
@@ -394,7 +530,10 @@ pcWss.on('connection', (ws) => {
     pushPc();
   });
   pushPc();
+  sendShortcuts(ws);
+  send(ws, cloud.getStatus());
 });
+cloud.on('change', () => { const st = cloud.getStatus(); for (const c of pcWss.clients) send(c, st); });
 
 // ¿Ha cambiado la dirección (otra WiFi, router reiniciado...)?
 async function checkAddress() {
@@ -435,7 +574,10 @@ async function start() {
     console.log(`  Si no aparece, abre en este ordenador:  http://localhost:${PORT}/pc/`);
     console.log('\n  Para pararlo: icono de la bandeja (junto al reloj) > Salir, o Ctrl + C\n');
     if (!BACKGROUND) openWindow();
-    tray.start({ open: openWindow, quit: () => process.exit(0) }, { hello: PACKAGED && !BACKGROUND });
+    tray.start({ open: openWindow, quit: () => cloud.shutdown().finally(() => process.exit(0)) }, { hello: PACKAGED && !BACKGROUND });
+    // Conexión desde fuera de casa: si está apagada o no hay sesión, no se conecta a nada
+    cloud.start({ computerId: pairing.computerId, version: VERSION })
+      .catch((err) => console.error('  ! Aviso de la conexión remota:', err && err.message));
   });
 }
 
