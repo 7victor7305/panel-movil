@@ -10,6 +10,7 @@
   let ws = null, authed = false, retry = 0, tries = 0, reconnectTimer = null, giveUpTimer = null, sentAt = 0, pairing = false;
   // Por internet (solo en la app, con cuenta): far = conexión en marcha (public/cloud.js)
   let far = null, farTimer = null, homeTimer = null, lastFarFail = 0, probe = null;
+  let farWhy = null; // por qué falló lo último por internet (para explicarlo en pantalla)
 
   // ---------- Mis ordenadores (guardados en el móvil) ----------
   // { id, name, address, mdns, deviceId, secret, revoked, lastVia: 'local' | 'remote' }
@@ -218,7 +219,7 @@
         if (m.type === 'test_ok') testOk(m);
         emit(m.type, m);
       },
-      onClose() {
+      onClose(why) {
         if (far !== link) return;
         far = null;
         clearTimeout(farTimer);
@@ -229,10 +230,11 @@
         setStatus('off', 'Sin conexión');
         if (was) { tries = 0; retry = 0; reconnectTimer = setTimeout(connect, 1000); return; }
         lastFarFail = Date.now(); // no se vuelve a intentar por internet hasta dentro de 20 s
+        farWhy = why;
         afterFail(c, list);
       },
     });
-    farTimer = setTimeout(() => { if (far === link && !authed) link.lost('timeout'); }, 10 * 1000);
+    farTimer = setTimeout(() => { if (far === link && !authed) link.lost(navigator.onLine === false ? 'offline' : 'timeout'); }, 10 * 1000);
   }
 
   // ¿Contesta por la WiFi en alguna de sus direcciones? (pregunta rápida a /hola)
@@ -332,8 +334,25 @@
     });
   }
 
+  // Lo que se le dice a la persona según por qué no llega (nunca un error técnico)
+  const FAR_TEXT = {
+    offline: ['Sin internet', 'Este móvil no tiene internet y no encuentra «%» por la WiFi. Conéctate a una WiFi o activa los datos.'],
+    timeout: ['No contesta', 'No contesta ni por la WiFi ni por internet. Comprueba que está encendido, con Panel Móvil abierto y con «Permitir usar el panel fuera de casa» encendido en su pestaña «Cuenta».'],
+    denied: ['No está en tu cuenta', '«%» no está en la cuenta con la que has entrado. En el ordenador, pestaña «Cuenta», entra con el mismo correo y enciende «Permitir usar el panel fuera de casa».'],
+    signed_out: ['Tu sesión ha caducado', 'Para usarlo fuera de casa, vuelve a iniciar sesión en Mis ordenadores › Fuera de casa.'],
+    fail: ['No llego por internet', 'El servicio de cuentas no responde ahora mismo (si lleva días sin usarse, puede estar en pausa). Inténtalo más tarde, o en casa por la WiFi.'],
+    channel: ['No llego por internet', 'La conexión por internet falla ahora mismo. Lo sigo intentando.'],
+  };
+
   function showTrouble(c, why) {
     if (why === 'revoked') setStatus('off', 'Desvinculado');
+    const info = why === 'lost' && NATIVE && farWhy && Date.now() - lastFarFail < 90 * 1000 ? FAR_TEXT[farWhy] : null;
+    if (info) {
+      $('troubleTitle').textContent = info[0];
+      $('troubleText').textContent = info[1].replace('%', c.name);
+      $('trouble').hidden = false;
+      return;
+    }
     $('troubleTitle').textContent = why === 'revoked' ? 'Hay que volver a vincular' : `No encuentro «${c.name}»`;
     $('troubleText').textContent = why === 'revoked'
       ? `«${c.name}» ha desvinculado este móvil. En el ordenador, pulsa «Vincular móvil» y escanea el código otra vez.`

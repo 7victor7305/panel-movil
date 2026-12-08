@@ -87,8 +87,34 @@ create policy "panel: el dueño puede hablar con su ordenador" on realtime.messa
   );
 
 
--- 3) Comprobación: debe salir la tabla con sus 4 reglas y las 2 reglas de los buzones ------
+-- 3) «Borrar mi cuenta» -------------------------------------------------------------------
+-- Cada persona puede borrar SU cuenta (y con ella sus ordenadores) desde la app o el ordenador,
+-- sin la clave secreta: esta función corre con permisos del dueño de la base de datos (security
+-- definer) pero solo borra a quien la llama (auth.uid()). Sin sesión no hace nada.
+create or replace function public.delete_my_account()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+begin
+  if me is null then
+    raise exception 'Hace falta iniciar sesión';
+  end if;
+  delete from public.computers where owner_id = me;
+  delete from auth.users where id = me;   -- también cierra todas sus sesiones
+end;
+$$;
+revoke all on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;
+
+
+-- 4) Comprobación: debe salir la tabla con sus 4 reglas, las 2 reglas de los buzones y la función --
 select 'computers' as donde, policyname as regla from pg_policies where schemaname = 'public' and tablename = 'computers'
 union all
 select 'realtime.messages', policyname from pg_policies where schemaname = 'realtime' and tablename = 'messages' and policyname like 'panel:%'
+union all
+select 'función', proname from pg_proc where proname = 'delete_my_account'
 order by 1, 2;

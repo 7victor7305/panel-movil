@@ -112,6 +112,13 @@
 .cu__state--offline .cu__dot, .cu__state--taken .cu__dot, .cu__state--error .cu__dot { background: var(--coral); }
 .cu__detail { margin: 0 0 .8rem; color: var(--apagado); font-size: .92rem; }
 .cu__detail:empty { display: none; }
+.cu__link { display: inline-block; margin: .8rem 0 0; padding: .2rem 0; border: 0; background: none; color: var(--cielo); font: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.cu__link:hover { color: var(--texto); }
+.cu__more { margin-top: 1.2rem; padding-top: .4rem; border-top: 2px solid var(--borde); }
+.cu__more form { margin-top: .9rem; }
+.cu__del { width: 100%; margin: 1rem 0 0; min-height: 3rem; cursor: pointer; }
+.cu__ok { margin: .6rem 0 0; color: var(--menta); font-weight: 800; }
+.cu__ok:empty { display: none; }
 
 /* ---------- Accesos: vista del móvil a la izquierda, editor a la derecha ---------- */
 .ac { display: grid; grid-template-columns: 25rem minmax(0, 1fr); gap: 1.2rem; align-items: start; }

@@ -73,12 +73,74 @@
     [/unable to validate email|invalid email|email address .* is invalid/i, 'Ese correo no parece válido.'],
     [/rate limit|too many/i, 'Demasiados intentos seguidos. Espera unos minutos.'],
     [/failed to fetch|network|load failed|no se ha podido cargar/i, 'Sin conexión con internet. Comprueba la red y vuelve a intentarlo.'],
+    [/token has expired|otp.*(expired|invalid)|invalid.*(otp|token)/i, 'El código no es correcto o ha caducado. Pide otro.'],
+    [/should be different|same_password/i, 'La contraseña nueva tiene que ser distinta de la actual.'],
+    [/not authorized|email_address_not_authorized|smtp|sending.*email|error sending/i, 'No se ha podido enviar el correo. El servidor de correo de las cuentas aún no está preparado.'],
+    [/reauthentication|reauth/i, 'Por seguridad, cierra sesión y vuelve a entrar antes de cambiar la contraseña.'],
   ];
   const friendly = (err) => {
     const text = `${err && err.message} ${err && err.code} ${err && err.name}`;
     const hit = MESSAGES.find(([re]) => re.test(text));
-    return hit ? hit[1] : 'No se ha podido. Inténtalo otra vez.';
+    if (hit) return hit[1];
+    if (err && err.status >= 500) return 'El servicio de cuentas no responde. Si lleva días sin usarse puede estar en pausa: inténtalo más tarde.';
+    console.warn('Panel: cuenta', err); // nunca en pantalla
+    return 'No se ha podido. Inténtalo otra vez.';
   };
+  const validEmail = (m) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m);
+
+  // «He olvidado mi contraseña» (1): llega un código de 6 cifras por correo
+  async function forgot(mail) {
+    mail = String(mail || '').trim().toLowerCase();
+    if (!validEmail(mail)) return 'Escribe tu correo.';
+    try {
+      const { error } = await (await getClient()).auth.resetPasswordForEmail(mail);
+      return error ? friendly(error) : null;
+    } catch (err) { return friendly(err); }
+  }
+
+  // «He olvidado mi contraseña» (2): código + contraseña nueva; queda la sesión iniciada
+  async function reset(mail, code, password) {
+    mail = String(mail || '').trim().toLowerCase();
+    code = String(code || '').replace(/\s+/g, '');
+    if (!/^\d{6,10}$/.test(code)) return 'Escribe el código de 6 cifras que te ha llegado por correo.';
+    if (String(password || '').length < 8) return 'La contraseña nueva debe tener al menos 8 caracteres.';
+    try {
+      const c = await getClient();
+      const v = await c.auth.verifyOtp({ email: mail, token: code, type: 'recovery' });
+      if (v.error || !v.data.session) return friendly(v.error);
+      const u = await c.auth.updateUser({ password: String(password) });
+      if (u.error) return friendly(u.error);
+      email = v.data.session.user.email;
+      lastRefresh = 0;
+      emit();
+      return null;
+    } catch (err) { return friendly(err); }
+  }
+
+  // «Cambiar contraseña»: se comprueba la actual entrando con ella, y luego se cambia
+  async function changePassword(current, password) {
+    if (!email) return 'Primero inicia sesión.';
+    if (String(password || '').length < 8) return 'La contraseña nueva debe tener al menos 8 caracteres.';
+    try {
+      const c = await getClient();
+      const s = await c.auth.signInWithPassword({ email, password: String(current || '') });
+      if (s.error) return /invalid login/i.test(s.error.message) ? 'La contraseña actual no es correcta.' : friendly(s.error);
+      const u = await c.auth.updateUser({ password: String(password) });
+      return u.error ? friendly(u.error) : null;
+    } catch (err) { return friendly(err); }
+  }
+
+  // «Borrar mi cuenta»: la borra en Supabase con todos sus ordenadores (función de supabase/setup.sql)
+  async function deleteAccount() {
+    if (!email) return 'Primero inicia sesión.';
+    try {
+      const c = await getClient();
+      const { error } = await c.rpc('delete_my_account');
+      if (error) return friendly(error);
+    } catch (err) { return friendly(err); }
+    await signOut();
+    return null;
+  }
 
   async function signIn(mail, password, create) {
     mail = String(mail || '').trim().toLowerCase();
@@ -138,7 +200,7 @@
       if (!on && link && link.id === id && link.ready) link.lost('gone'); // el ordenador se ha ido
     });
     ch.on('broadcast', { event: 'res' }, (m) => { if (chans.get(id) === entry && link && link.id === id) link.receive(m.payload); });
-    ch.subscribe((status) => {
+    ch.subscribe((status, err) => {
       if (chans.get(id) !== entry) return;
       entry.status = status;
       if (status === 'SUBSCRIBED') { entry.waiters.splice(0).forEach((w) => w(true)); return; }
@@ -146,7 +208,8 @@
         online.set(id, false);
         emit();
         entry.waiters.splice(0).forEach((w) => w(false));
-        if (link && link.id === id) link.lost('channel');
+        // Sin permiso = ese ordenador no está en esta cuenta (o ha cerrado sesión en él)
+        if (link && link.id === id) link.lost(status === 'CHANNEL_ERROR' && /unauthori|permission/i.test(err && err.message) ? 'denied' : 'channel');
       }
     });
     chans.set(id, entry);
@@ -310,7 +373,7 @@
       if (!email) {
         const { data } = await cl.auth.getSession();
         email = data.session && data.session.user ? data.session.user.email : null;
-        if (!email) throw new Error('sin sesión');
+        if (!email) throw Object.assign(new Error('sin sesión'), { why: 'signed_out' });
       }
       await cl.realtime.setAuth();
       await removing.get(c.id);
@@ -324,14 +387,14 @@
         if (me.ready && Date.now() - me.heard > 70 * 1000) return me.lost('silence');
         me.send({ type: 'ping' });
       }, 30 * 1000);
-    })().catch(() => me.lost('fail'));
+    })().catch((err) => me.lost(err && err.why ? err.why : navigator.onLine === false ? 'offline' : 'fail'));
     return me;
   }
 
   P.cloud = {
     enabled: ENABLED,
     get email() { return email; },
-    signIn, signOut, refresh, open,
+    signIn, signOut, refresh, open, forgot, reset, changePassword, deleteAccount,
     // ¿Se puede intentar por internet? (hay sesión; si el ordenador no está, el intento falla solo)
     canReach() { return ENABLED && !!(email || hasStoredSession()); },
     // Dónde está un ordenador vinculado: 'home', 'online', 'off' o null (aún no se sabe)

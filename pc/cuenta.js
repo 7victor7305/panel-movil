@@ -45,7 +45,9 @@
     $('cuState').className = 'cu__state cu__state--' + kind;
     $('cuStateText').textContent = st.enabled && !signedIn ? 'Inicia sesión para empezar' : (LABEL[kind] || kind);
     $('cuDetail').textContent = st.enabled ? st.detail || '' : 'Mientras esté apagado, este ordenador no se conecta a internet para nada de esto.';
-    for (const id of ['cuLogin', 'cuSignup', 'cuLogout', 'cuEmail', 'cuPass']) $(id).disabled = busy;
+    if (signedIn) $('cuForgot').hidden = true;
+    else if (!$('cuForgot').hidden) $('cuForm').hidden = true; // se está recuperando la contraseña
+    for (const id of ['cuLogin', 'cuSignup', 'cuLogout', 'cuEmail', 'cuPass', 'cuFGo', 'cuPwGo', 'cuDelete']) $(id).disabled = busy;
   }
 
   async function account(type) {
@@ -82,6 +84,100 @@
     $('cuLogout').classList.remove('armed');
     $('cuLogout').textContent = 'Cerrar sesión';
   }
+
+  // ---------- He olvidado mi contraseña ----------
+  let step = 1;
+  function forgotStep(n) {
+    step = n;
+    $('cuFStep2').hidden = n === 1;
+    $('cuFEmail').readOnly = n === 2;
+    $('cuFGo').textContent = n === 1 ? 'Enviar código' : 'Guardar contraseña';
+    $('cuForgotLead').innerHTML = n === 1
+      ? 'Te mandamos un <b>código de 6 cifras</b> por correo para poner una contraseña nueva.'
+      : 'Mira tu correo (también en «Spam») y escribe aquí el código con tu contraseña nueva.';
+  }
+  $('cuForgotOpen').addEventListener('click', () => {
+    $('cuFEmail').value = $('cuEmail').value;
+    $('cuFError').textContent = '';
+    $('cuFCode').value = $('cuFPass').value = '';
+    forgotStep(1);
+    $('cuForm').hidden = true;
+    $('cuForgot').hidden = false;
+    $('cuFEmail').focus();
+  });
+  $('cuFBack').addEventListener('click', () => {
+    if (step === 2) { forgotStep(1); $('cuFError').textContent = ''; return; }
+    $('cuForgot').hidden = true;
+    $('cuForm').hidden = false;
+  });
+  $('cuForgot').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    busy = true;
+    render();
+    $('cuFError').textContent = step === 1 ? 'Enviando…' : 'Guardando…';
+    const r = step === 1
+      ? await ask({ type: 'cloud_forgot', email: $('cuFEmail').value })
+      : await ask({ type: 'cloud_reset', email: $('cuFEmail').value, code: $('cuFCode').value, password: $('cuFPass').value });
+    busy = false;
+    $('cuFError').textContent = r.ok ? '' : r.message || 'No se ha podido.';
+    if (r.ok && step === 1) { forgotStep(2); $('cuFCode').focus(); }
+    else if (r.ok) { $('cuFPass').value = ''; $('cuForgot').hidden = true; $('cuOk').textContent = 'Contraseña cambiada. Ya has entrado.'; }
+    render();
+  });
+
+  // ---------- Cambiar contraseña ----------
+  $('cuPwOpen').addEventListener('click', () => {
+    $('cuPwForm').hidden = !$('cuPwForm').hidden;
+    $('cuPwError').textContent = $('cuOk').textContent = '';
+    $('cuPwUser').value = st && st.email || '';
+    if (!$('cuPwForm').hidden) $('cuPwOld').focus();
+  });
+  $('cuPwCancel').addEventListener('click', () => { $('cuPwForm').hidden = true; $('cuPwOld').value = $('cuPwNew').value = ''; });
+  $('cuPwForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    busy = true;
+    render();
+    $('cuPwError').textContent = 'Guardando…';
+    const r = await ask({ type: 'cloud_password', current: $('cuPwOld').value, password: $('cuPwNew').value });
+    busy = false;
+    $('cuPwError').textContent = r.ok ? '' : r.message || 'No se ha podido.';
+    if (r.ok) {
+      $('cuPwOld').value = $('cuPwNew').value = '';
+      $('cuPwForm').hidden = true;
+      $('cuOk').textContent = 'Contraseña cambiada. Úsala también en el móvil.';
+    }
+    render();
+  });
+
+  // ---------- Borrar mi cuenta (dos clics) ----------
+  let delArmed = false, delTimer = null;
+  function delDisarm() {
+    delArmed = false;
+    clearTimeout(delTimer);
+    $('cuDelete').classList.remove('armed');
+    $('cuDelete').textContent = 'Borrar mi cuenta';
+  }
+  $('cuDelete').addEventListener('click', async () => {
+    if (!delArmed) {
+      delArmed = true;
+      $('cuDelete').classList.add('armed');
+      $('cuDelete').textContent = '¿Borrar la cuenta para siempre? Pulsa otra vez';
+      delTimer = setTimeout(delDisarm, 5000);
+      return;
+    }
+    delDisarm();
+    busy = true;
+    render();
+    const r = await ask({ type: 'cloud_delete' });
+    busy = false;
+    $('cuOk').textContent = '';
+    render();
+    $('cuDetail').textContent = r.ok
+      ? 'Cuenta borrada. Si quieres volver a usarlo fuera de casa, crea una cuenta nueva.'
+      : r.message || 'No se ha podido borrar la cuenta.';
+  });
 
   $('cuToggle').addEventListener('change', async () => {
     const on = $('cuToggle').checked;

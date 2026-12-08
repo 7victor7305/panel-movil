@@ -487,6 +487,10 @@ function handlePcShortcuts(ws, msg) {
     cloud_signup: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.signIn(msg.email, msg.password, true)) }),
     cloud_logout: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.signOut()) }),
     cloud_toggle: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.setEnabled(msg.on === true)) }),
+    cloud_forgot: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.forgot(msg.email)) }),
+    cloud_reset: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.reset(msg.email, msg.code, msg.password)) }),
+    cloud_password: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.changePassword(msg.current, msg.password)) }),
+    cloud_delete: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.deleteAccount()) }),
   });
   if (!Object.hasOwn(jobs, msg.type)) return false;
   Promise.resolve().then(jobs[msg.type]).catch((err) => {

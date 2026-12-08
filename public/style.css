@@ -503,6 +503,15 @@ input:focus-visible { outline: 3px solid var(--texto); outline-offset: 2px; }
 .acct__cancel { width: 100%; margin-top: .6rem; border-color: transparent; color: var(--apagado); }
 .acct .form__error:empty, #acctSheet .form__error:empty { min-height: 0; }
 .welcome__acct { margin-top: 1.8rem; }
+.acct__link { display: block; margin: .9rem auto 0; padding: .4rem .2rem; border: 0; background: none; color: var(--cielo); font: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: .2em; }
+.acct__link--danger { color: #ff8a7e; }
+.acct__link.armed { color: var(--ink); background: var(--coral); border-radius: 999px; padding: .5rem 1rem; text-decoration: none; }
+.acct__more { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem 1rem; margin-top: .4rem; }
+.acct__more .acct__link { margin: .5rem 0 0; }
+.acct__ok { margin: .8rem 0 0; color: var(--menta); font-weight: 800; }
+.acct__ok:empty { display: none; }
+.acct__forgot { margin-top: .6rem; }
+#acctSheet .acct__actions--one { grid-template-columns: 1fr; }
 .welcome__see { margin-top: .8rem; }
 .pc-item--cloud { border-left-color: var(--cielo); border-style: dashed; border-left-style: solid; }
 .pc-item--cloud .pc-item__main { min-height: 0; }

@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#0a1030">
   <meta name="color-scheme" content="dark">
   <title>Panel Móvil · Tu móvil, el mando de tu ordenador</title>
-  <meta name="description" content="Abre programas, carpetas y webs de tu ordenador Windows con un toque desde el móvil, y controla la música y el volumen. Gratis, sin cuentas y por la WiFi de casa.">
+  <meta name="description" content="Abre programas, carpetas y webs de tu ordenador Windows con un toque desde el móvil, y controla la música y el volumen. Gratis, por la WiFi de casa y, si quieres, también fuera de casa.">
   <meta property="og:title" content="Panel Móvil">
-  <meta property="og:description" content="Tu móvil, el mando de tu ordenador Windows. Gratis y sin cuentas.">
+  <meta property="og:description" content="Tu móvil, el mando de tu ordenador Windows. Gratis, en casa y fuera de casa.">
   <meta property="og:image" content="https://7victor7305.github.io/panel-movil/img/movil-panel.png">
   <link rel="icon" href="img/icon-192.png">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
@@ -32,7 +32,7 @@
     <!-- Portada -->
     <section class="hero">
       <div class="hero__text">
-        <p class="kicker"><span class="dot dot--menta"></span>Gratis · Windows + Android · Sin cuentas</p>
+        <p class="kicker"><span class="dot dot--menta"></span>Gratis · Windows + Android · En casa y fuera</p>
         <h1>Tu móvil,<br>el mando de<br>tu <em>ordenador.</em></h1>
         <p class="lead">Abre programas, carpetas y webs con un toque. Pausa la música y sube el volumen desde el sofá. Todo por la WiFi de casa, sin nube y sin registrarte.</p>
 
@@ -65,7 +65,7 @@
     <!-- Qué hace: una línea de metro con sus paradas -->
     <section class="sec" id="que-hace" aria-labelledby="hQue">
       <p class="kicker"><span class="dot dot--coral"></span>Qué hace</p>
-      <h2 id="hQue">Tres líneas, un solo mando.</h2>
+      <h2 id="hQue">Cuatro líneas, un solo mando.</h2>
 
       <div class="line">
         <article class="stop stop--coral">
@@ -95,6 +95,16 @@
             <p class="stop__small">Si el ordenador cambia de dirección en la WiFi, la app lo vuelve a encontrar sola. Y puedes tener varios ordenadores.</p>
           </div>
           <img class="shot shot--wide" src="img/ordenador-vincular.png" alt="Ventana del ordenador con el código QR para vincular un móvil" width="1040" height="1010" loading="lazy">
+        </article>
+
+        <article class="stop stop--menta">
+          <div class="stop__text">
+            <span class="stop__num">4</span>
+            <h3>También fuera de casa</h3>
+            <p>Con la app de Android y una cuenta gratuita, usa tu ordenador <b>con los datos del móvil</b> o desde cualquier WiFi. Al volver a casa, la app vuelve sola a tu WiFi.</p>
+            <p class="stop__small">Viene <b>apagado</b>: se enciende en la pestaña «Cuenta» del ordenador. Cada orden va cifrada y firmada con la clave del QR.</p>
+          </div>
+          <img class="shot" src="img/movil-fuera.png" alt="El panel en el móvil con «Conectado por internet»" width="390" height="844" loading="lazy">
         </article>
       </div>
     </section>
@@ -137,7 +147,15 @@
       <div class="faq">
         <details>
           <summary>¿Necesito internet o crear una cuenta?</summary>
-          <p>No. El móvil habla directamente con el ordenador dentro de la WiFi de tu casa. No hay cuentas, ni nube, ni anuncios. Solo hace falta internet para descargar la app la primera vez (y ni eso para el móvil: la descarga desde el ordenador).</p>
+          <p>En casa, no. El móvil habla directamente con el ordenador dentro de tu WiFi, sin cuentas ni anuncios. Solo hace falta internet para descargar la app la primera vez (y ni eso para el móvil: la descarga desde el ordenador). La cuenta solo hace falta si quieres usarlo <b>fuera de casa</b>, y es opcional.</p>
+        </details>
+        <details>
+          <summary>¿Funciona con datos móviles?</summary>
+          <p>Sí, con la app de Android. Crea una cuenta en la pestaña «Cuenta» del ordenador, enciende «Permitir usar el panel fuera de casa» y entra con el mismo correo en la app (Mis ordenadores › Fuera de casa). El móvil tiene que estar vinculado con el QR en casa una vez. Gasta muy pocos datos: solo pequeños mensajes de texto, y las carátulas de la música.</p>
+        </details>
+        <details>
+          <summary>¿Es gratis?</summary>
+          <p>Sí. Panel Móvil es gratis y de código abierto, sin anuncios. Las cuentas para usarlo fuera de casa van en el plan gratuito de Supabase.</p>
         </details>
         <details>
           <summary>¿Funciona en iPhone?</summary>
@@ -149,7 +167,8 @@
         </details>
         <details>
           <summary>¿Es seguro?</summary>
-          <p>Desde el móvil solo se puede abrir lo que tú hayas guardado como acceso: nunca borrar ni modificar archivos. Cada móvil tiene su propia clave y puedes desvincularlo cuando quieras desde el ordenador. La conexión está pensada para la red de casa, no para WiFis públicas. El código es abierto: puedes revisarlo en <a href="https://github.com/7victor7305/panel-movil">GitHub</a>.</p>
+          <p>Desde el móvil solo se puede abrir lo que tú hayas guardado como acceso: nunca borrar ni modificar archivos. Cada móvil tiene su propia clave y puedes desvincularlo cuando quieras desde el ordenador. En casa la conexión está pensada para tu red, no para WiFis públicas.</p>
+          <p>Fuera de casa hay <b>dos candados</b>: tu cuenta, y la clave que el móvil recibió con el QR. Cada orden va cifrada y firmada con esa clave, así que aunque alguien entrara en tu cuenta, tu ordenador no le haría caso. En el servidor de cuentas solo se guardan tu correo, el nombre de cada ordenador y su última conexión; las órdenes solo pasan por allí, cifradas. El código es abierto: puedes revisarlo en <a href="https://github.com/7victor7305/panel-movil">GitHub</a>.</p>
         </details>
         <details>
           <summary>El móvil no conecta. ¿Qué miro?</summary>

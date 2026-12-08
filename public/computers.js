@@ -121,7 +121,7 @@
     $('acctOut').hidden = !!mail;
     $('acctIn').hidden = !mail;
     $('acctWho').textContent = mail || '';
-    if (!mail) disarmLogout();
+    if (!mail) { disarmLogout(); disarmDelete(); }
 
     // Ordenadores de la cuenta que este móvil aún no tiene: se ven, pero hay que vincularlos en casa
     const extra = mail ? CLOUD.unpaired() : [];
@@ -174,30 +174,65 @@
     renderWelcome();
 
     const sheet = $('acctSheet');
-    let busy = false, fromWelcome = false;
-    const closeSheet = () => { sheet.hidden = true; $('acctPass').value = ''; };
-    const openSheet = () => {
+    let busy = false, fromWelcome = false, mode = 'login';
+    const closeSheet = () => { sheet.hidden = true; ['acctPass', 'acctNew', 'acctCode'].forEach((id) => { $(id).value = ''; }); };
+    // Una sola hoja con cuatro usos: entrar, olvidé (1: pedir código; 2: código + nueva) y cambiar contraseña
+    const MODES = {
+      login: { title: 'Tu cuenta', lead: 'Usa el mismo correo y contraseña que en la pestaña «Cuenta» del ordenador.', go: 'Iniciar sesión' },
+      forgot: { title: 'Contraseña nueva', lead: 'Te mandamos un código de 6 cifras por correo para poner una contraseña nueva.', go: 'Enviar código' },
+      code: { title: 'Contraseña nueva', lead: 'Mira tu correo (también en «Spam») y escribe el código con tu contraseña nueva.', go: 'Guardar contraseña' },
+      password: { title: 'Cambiar contraseña', lead: 'Después, úsala también en el ordenador.', go: 'Guardar' },
+    };
+    function setMode(m) {
+      mode = m;
+      $('acctTitle').textContent = MODES[m].title;
+      $('acctLead').textContent = MODES[m].lead;
+      $('acctLogin').textContent = MODES[m].go;
+      $('acctEmailBox').hidden = m === 'password';
+      $('acctEmail').readOnly = m === 'code';
+      $('acctCodeBox').hidden = m !== 'code';
+      $('acctPassBox').hidden = m === 'forgot' || m === 'code';
+      $('acctPassLabel').textContent = m === 'password' ? 'Contraseña actual' : 'Contraseña';
+      $('acctNewBox').hidden = m !== 'code' && m !== 'password';
+      $('acctSignup').hidden = m !== 'login';
+      $('acctLogin').parentElement.classList.toggle('acct__actions--one', m !== 'login');
+      $('acctForgot').hidden = m !== 'login';
+      $('acctCancel').textContent = m === 'forgot' || m === 'code' ? 'Volver' : 'Cancelar';
       $('acctError').textContent = '';
+    }
+    const openSheet = (m = 'login') => {
+      setMode(m);
       sheet.hidden = false;
       P.openLayer(closeSheet);
-      $('acctEmail').focus();
+      (m === 'password' ? $('acctPass') : $('acctEmail')).focus();
     };
     $('acctOpen').addEventListener('click', () => { fromWelcome = false; openSheet(); });
     $('welcomeLogin').addEventListener('click', () => { fromWelcome = true; openSheet(); });
+    $('acctPwOpen').addEventListener('click', () => { $('acctOk').textContent = ''; fromWelcome = false; openSheet('password'); });
+    $('acctForgot').addEventListener('click', () => { setMode('forgot'); $('acctEmail').focus(); });
     $('welcomeSee').addEventListener('click', seeAccount);
     $('acctBack').addEventListener('click', () => P.closeLayer());
-    $('acctCancel').addEventListener('click', () => P.closeLayer());
+    $('acctCancel').addEventListener('click', () => {
+      if (mode === 'code') return setMode('forgot');
+      if (mode === 'forgot') return setMode('login');
+      P.closeLayer();
+    });
 
     async function go(create) {
       if (busy) return;
       busy = true;
       ['acctLogin', 'acctSignup'].forEach((id) => { $(id).disabled = true; });
-      $('acctError').textContent = create ? 'Creando la cuenta…' : 'Entrando…';
-      const error = await CLOUD.signIn($('acctEmail').value, $('acctPass').value, create);
+      $('acctError').textContent = create ? 'Creando la cuenta…' : mode === 'forgot' ? 'Enviando…' : mode === 'login' ? 'Entrando…' : 'Guardando…';
+      const error = mode === 'forgot' ? await CLOUD.forgot($('acctEmail').value)
+        : mode === 'code' ? await CLOUD.reset($('acctEmail').value, $('acctCode').value, $('acctNew').value)
+        : mode === 'password' ? await CLOUD.changePassword($('acctPass').value, $('acctNew').value)
+        : await CLOUD.signIn($('acctEmail').value, $('acctPass').value, create);
       busy = false;
       ['acctLogin', 'acctSignup'].forEach((id) => { $(id).disabled = false; });
       $('acctError').textContent = error || '';
       if (error) return;
+      if (mode === 'forgot') { setMode('code'); $('acctCode').focus(); return; }
+      if (mode === 'password' || mode === 'code') $('acctOk').textContent = 'Contraseña cambiada.';
       P.closeLayer();
       if (fromWelcome && P.screen === 'welcome') setTimeout(seeAccount, 50); // tras cerrar la hoja
       else CLOUD.refresh(true);
@@ -217,6 +252,34 @@
       CLOUD.signOut();
     });
   }
+  // «Borrar mi cuenta»: dos toques
+  let delArmed = false, delTimer = null;
+  function disarmDelete() {
+    clearTimeout(delTimer);
+    delArmed = false;
+    $('acctDelete').classList.remove('armed');
+    $('acctDelete').textContent = 'Borrar mi cuenta';
+  }
+  if (CLOUD) {
+    $('acctDelete').addEventListener('click', async () => {
+      if (!delArmed) {
+        delArmed = true;
+        $('acctDelete').classList.add('armed');
+        $('acctDelete').textContent = '¿Borrar para siempre? Toca otra vez';
+        $('acctOk').textContent = '';
+        delTimer = setTimeout(disarmDelete, 5000);
+        return;
+      }
+      disarmDelete();
+      $('acctDelete').disabled = true;
+      $('acctOk').textContent = 'Borrando…';
+      const error = await CLOUD.deleteAccount();
+      $('acctDelete').disabled = false;
+      $('acctOk').textContent = '';
+      notify(error || 'Cuenta borrada. Lo de casa sigue igual.');
+    });
+  }
+
   // «Cerrar sesión» pide un segundo toque, como «Quitar»
   let outArmed = false, outTimer = null;
   function disarmLogout() {

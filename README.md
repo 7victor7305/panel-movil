@@ -14,7 +14,8 @@ Web: **https://7victor7305.github.io/panel-movil/** · Todas las versiones: [Rel
 - **Vincular en un momento**: en el ordenador pulsas «Vincular móvil» y eliges un **código QR** o un **enlace** para enviarte por WhatsApp o por correo.
 - **Varios ordenadores** en el mismo móvil («Mis ordenadores»).
 - **Si el ordenador cambia de dirección** en la WiFi, la app lo vuelve a encontrar sola.
-- **Sin cuentas, sin nube y sin internet**: el móvil habla directamente con el ordenador dentro de tu red.
+- **En casa, sin cuentas ni internet**: el móvil habla directamente con el ordenador dentro de tu red.
+- **Fuera de casa, si quieres**: con la app de Android y una cuenta gratuita, también con datos móviles (ver abajo).
 
 ## Instalar
 
@@ -55,12 +56,38 @@ El código sirve una sola vez y caduca a los 15 minutos.
 - Si usas una **VPN** en el ordenador, desconéctala o activa en ella «Permitir conexiones LAN».
 - El instalador ya abre el cortafuegos de Windows para Panel Móvil, solo en redes privadas.
 
+## Usar Panel Móvil fuera de casa
+
+Con la app de Android también puedes usar tu ordenador **con los datos del móvil o desde cualquier WiFi**. Viene apagado: solo se activa si tú quieres.
+
+**Qué hace falta**
+- La app de Android, ya **vinculada con el QR en casa** (una sola vez).
+- Una cuenta gratuita de Panel Móvil (correo y contraseña), la misma en el ordenador y en el móvil.
+- El ordenador encendido, con Panel Móvil abierto.
+
+**Cómo se activa**
+1. En la ventana del ordenador, pestaña **«Cuenta»**: crea tu cuenta (o inicia sesión) y enciende **«Permitir usar el panel fuera de casa»**.
+2. En la app: **Mis ordenadores › Fuera de casa › Iniciar sesión** con el mismo correo.
+3. Listo. Sin WiFi de casa, la app se conecta sola por internet («Conectado por internet»); al volver a casa, vuelve sola a la WiFi.
+
+Desde la cuenta también puedes **cambiar la contraseña**, recuperarla con **«He olvidado mi contraseña»** (llega un código de 6 cifras por correo) y **borrar la cuenta** con todos sus ordenadores.
+
+**Seguridad: dos candados**
+1. **La cuenta.** Tu ordenador tiene un canal privado en el servidor de cuentas ([Supabase](https://supabase.com)) en el que solo puede entrar quien haya iniciado sesión con tu cuenta.
+2. **La clave del QR.** Aunque alguien entrara en tu cuenta, no podría hacer nada: cada orden va **cifrada y firmada** con la clave que el móvil recibió al vincularse en casa, con su hora y un número que no se repite. El ordenador ignora cualquier orden que no venga de un móvil vinculado, que esté cambiada o que sea repetida.
+
+**Qué datos guarda Supabase**
+- Tu **correo** (y la contraseña, cifrada por Supabase).
+- Por cada ordenador: un identificador, su **nombre** y la **última conexión**.
+
+Nada más. Las órdenes y respuestas (accesos, música, carpetas) **solo pasan** por allí, cifradas, y no se guardan. En el ordenador, la contraseña no se guarda: solo la sesión, cifrada por Windows.
+
 ## Seguridad
 
 - Desde el móvil solo se puede **abrir** lo que hayas guardado como acceso: nunca borrar ni modificar archivos.
 - Cada móvil tiene su propia clave, que viaja una sola vez al vincularlo. Después, móvil y ordenador se demuestran mutuamente que la conocen.
 - Puedes desvincular cualquier móvil desde la ventana del ordenador.
-- La conexión no va cifrada: está pensada para la red de tu casa, no para WiFis públicas.
+- En la WiFi la conexión no va cifrada: está pensada para la red de tu casa, no para WiFis públicas. Fuera de casa, en cambio, todo va cifrado (ver arriba).
 
 ## Para desarrolladores
 

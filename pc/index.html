@@ -183,7 +183,32 @@
             <button type="submit" class="btn btn--main" id="cuLogin">Iniciar sesión</button>
             <button type="button" class="btn" id="cuSignup">Crear cuenta</button>
           </div>
+          <button type="button" class="cu__link" id="cuForgotOpen">He olvidado mi contraseña</button>
           <p class="cu__foot">La contraseña no se guarda en este ordenador: solo la sesión, cifrada por Windows.</p>
+        </form>
+
+        <!-- He olvidado mi contraseña: 1) pedir el código por correo, 2) escribirlo con la contraseña nueva -->
+        <form id="cuForgot" autocomplete="on" novalidate hidden>
+          <p class="pc__lead" id="cuForgotLead">Te mandamos un <b>código de 6 cifras</b> por correo para poner una contraseña nueva.</p>
+          <label class="field">
+            <span class="field__label">Correo</span>
+            <input id="cuFEmail" type="email" autocomplete="username" spellcheck="false" maxlength="200" placeholder="tu@correo.com">
+          </label>
+          <div id="cuFStep2" hidden>
+            <label class="field">
+              <span class="field__label">Código del correo</span>
+              <input id="cuFCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456">
+            </label>
+            <label class="field">
+              <span class="field__label">Contraseña nueva</span>
+              <input id="cuFPass" type="password" autocomplete="new-password" maxlength="200" placeholder="Al menos 8 caracteres">
+            </label>
+          </div>
+          <p class="form__error" id="cuFError" role="alert"></p>
+          <div class="cu__actions">
+            <button type="submit" class="btn btn--main" id="cuFGo">Enviar código</button>
+            <button type="button" class="btn" id="cuFBack">Volver</button>
+          </div>
         </form>
 
         <!-- Con sesión -->
@@ -191,6 +216,29 @@
           <p class="cu__who"><span class="cu__label">Has entrado como</span><b id="cuWho"></b></p>
           <button type="button" class="btn btn--danger cu__out" id="cuLogout">Cerrar sesión</button>
           <p class="cu__foot">Al cerrar sesión, este ordenador sale de tu cuenta y deja de verse desde fuera.</p>
+
+          <div class="cu__more">
+            <button type="button" class="cu__link" id="cuPwOpen">Cambiar contraseña</button>
+            <form id="cuPwForm" autocomplete="on" novalidate hidden>
+              <input type="email" autocomplete="username" id="cuPwUser" hidden>
+              <label class="field">
+                <span class="field__label">Contraseña actual</span>
+                <input id="cuPwOld" type="password" autocomplete="current-password" maxlength="200">
+              </label>
+              <label class="field">
+                <span class="field__label">Contraseña nueva</span>
+                <input id="cuPwNew" type="password" autocomplete="new-password" maxlength="200" placeholder="Al menos 8 caracteres">
+              </label>
+              <p class="form__error" id="cuPwError" role="alert"></p>
+              <div class="cu__actions">
+                <button type="submit" class="btn btn--main" id="cuPwGo">Guardar</button>
+                <button type="button" class="btn" id="cuPwCancel">Cancelar</button>
+              </div>
+            </form>
+            <p class="cu__ok" id="cuOk" role="status"></p>
+            <button type="button" class="btn btn--danger cu__del" id="cuDelete">Borrar mi cuenta</button>
+            <p class="cu__foot">Borra la cuenta y todos sus ordenadores de internet. Lo de casa (móviles vinculados, accesos) sigue igual.</p>
+          </div>
         </div>
       </section>
 
