@@ -32,6 +32,19 @@
       <button class="bigbtn" type="button" data-scan id="welcomeScan">Hacer foto al código</button>
       <p class="welcome__error" id="welcomeError" role="alert"></p>
       <p class="hint" id="welcomeHint">También vale la cámara normal del móvil.</p>
+
+      <!-- Cuenta (solo en la app): se puede entrar antes de vincular nada -->
+      <section class="acct welcome__acct" id="welcomeAcct" hidden aria-labelledby="hWelcomeAcct">
+        <h2 class="acct__h" id="hWelcomeAcct">¿Ya tienes cuenta?</h2>
+        <div id="welcomeOut">
+          <p class="acct__text">Entra con el mismo correo que en el ordenador para ver tus ordenadores.</p>
+          <button class="btn btn--main acct__btn" type="button" id="welcomeLogin">Iniciar sesión</button>
+        </div>
+        <div id="welcomeIn" hidden>
+          <p class="acct__who"><span>Has entrado como</span><b id="welcomeWho"></b></p>
+          <button class="btn acct__btn welcome__see" type="button" id="welcomeSee">Ver mis ordenadores</button>
+        </div>
+      </section>
     </div>
   </main>
 

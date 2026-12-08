@@ -33,8 +33,8 @@
 
   function render() {
     list.textContent = '';
-    // "Atrás" solo tiene sentido si se ha llegado desde el panel
-    $('pcBack').hidden = !P.currentId;
+    // "Atrás": al panel, o a la bienvenida si aún no hay ningún ordenador vinculado
+    $('pcBack').hidden = !P.currentId && !!P.computers.length;
     for (const c of P.computers) {
       const here = c.id === P.currentId;
       const li = document.createElement('li');
@@ -149,18 +149,42 @@
     }
   }
 
+  // En la bienvenida: entrar en la cuenta sin haber vinculado nada (para usarlo hace falta el QR una vez)
+  function renderWelcome() {
+    $('welcomeAcct').hidden = !CLOUD;
+    if (!CLOUD) return;
+    const mail = CLOUD.email;
+    $('welcomeOut').hidden = !!mail;
+    $('welcomeIn').hidden = !mail;
+    $('welcomeWho').textContent = mail || '';
+  }
+  function seeAccount() { // de la bienvenida a Mis ordenadores ("Atrás" vuelve)
+    renaming = armed = null;
+    P.show('computers');
+    P.openLayer(() => { if (!P.computers.length) P.show('welcome'); });
+    render();
+  }
+
   if (CLOUD) {
-    P.on('cloud', () => { if (P.screen === 'computers' && !renaming) render(); });
+    P.on('cloud', () => {
+      if (P.screen === 'computers' && !renaming) render();
+      renderWelcome();
+    });
+    P.on('screen', (which) => { if (which === 'welcome') renderWelcome(); });
+    renderWelcome();
 
     const sheet = $('acctSheet');
-    let busy = false;
+    let busy = false, fromWelcome = false;
     const closeSheet = () => { sheet.hidden = true; $('acctPass').value = ''; };
-    $('acctOpen').addEventListener('click', () => {
+    const openSheet = () => {
       $('acctError').textContent = '';
       sheet.hidden = false;
       P.openLayer(closeSheet);
       $('acctEmail').focus();
-    });
+    };
+    $('acctOpen').addEventListener('click', () => { fromWelcome = false; openSheet(); });
+    $('welcomeLogin').addEventListener('click', () => { fromWelcome = true; openSheet(); });
+    $('welcomeSee').addEventListener('click', seeAccount);
     $('acctBack').addEventListener('click', () => P.closeLayer());
     $('acctCancel').addEventListener('click', () => P.closeLayer());
 
@@ -175,7 +199,8 @@
       $('acctError').textContent = error || '';
       if (error) return;
       P.closeLayer();
-      CLOUD.refresh(true);
+      if (fromWelcome && P.screen === 'welcome') setTimeout(seeAccount, 50); // tras cerrar la hoja
+      else CLOUD.refresh(true);
     }
     $('acctForm').addEventListener('submit', (e) => { e.preventDefault(); go(false); });
     $('acctSignup').addEventListener('click', () => go(true));

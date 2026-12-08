@@ -502,6 +502,8 @@ input:focus-visible { outline: 3px solid var(--texto); outline-offset: 2px; }
 .acct__actions { display: grid; grid-template-columns: 1.3fr 1fr; gap: .6rem; }
 .acct__cancel { width: 100%; margin-top: .6rem; border-color: transparent; color: var(--apagado); }
 .acct .form__error:empty, #acctSheet .form__error:empty { min-height: 0; }
+.welcome__acct { margin-top: 1.8rem; }
+.welcome__see { margin-top: .8rem; }
 .pc-item--cloud { border-left-color: var(--cielo); border-style: dashed; border-left-style: solid; }
 .pc-item--cloud .pc-item__main { min-height: 0; }
 .pc-item--cloud .pc-item__ic { background: transparent; border: 2px dashed var(--cielo); color: var(--cielo); }
