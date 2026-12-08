@@ -74,7 +74,7 @@
       name.textContent = c.name;
       const sub = document.createElement('small');
       sub.textContent = c.revoked ? 'Desvinculado: escanea otra vez'
-        : here && P.connected ? 'Conectado ahora' : 'Toca para conectar';
+        : here && P.remote ? 'Conectado ahora por internet' : here && P.connected ? 'Conectado ahora' : 'Toca para conectar';
       text.append(name, sub);
       const where = CLOUD && !c.revoked ? CLOUD.where(c.id) : null;
       if (where) text.append(reach(where));

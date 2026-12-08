@@ -1,6 +1,7 @@
 // Cuenta de Supabase en el móvil (solo en la app de Android) y "¿dónde está cada ordenador?":
 // «En casa» (contesta por la WiFi), «En línea por internet» (se ve en su canal privado) o «Desconectado».
-// Todavía no manda órdenes por internet (eso llega en la Fase 2).
+// Y el "cartero" para usar el panel por internet (open): cada orden va cifrada y firmada con la clave
+// del emparejamiento (como en lib/remote.js del ordenador); Supabase no puede leerla ni inventarla.
 // Sin sesión no se conecta a Supabase; la librería solo se carga cuando hace falta.
 (() => {
   const P = window.Panel;
@@ -12,7 +13,10 @@
   let account = new Map();          // ordenadores de la cuenta: id → { id, name, last_seen }
   const online = new Map();         // id → true/false según su canal (Presence)
   const home = new Map();           // id → true/false según si contesta por la WiFi
-  let channels = [], watching = false, lastRefresh = 0, refreshing = false;
+  const chans = new Map();          // id → { ch, users: Set('watch' | 'link'), status, waiters }
+  let watching = false, lastRefresh = 0, refreshing = false;
+  let link = null;                  // conexión por internet en marcha (una como mucho)
+  const removing = new Map();       // id → canal que se está cerrando (hay que esperar para abrirlo otra vez)
 
   const emit = () => P.emitCloud && P.emitCloud();
   const AUTH_KEY = /^sb-.+-auth-token$/;
@@ -43,7 +47,7 @@
     client.auth.onAuthStateChange((event, session) => {
       const was = email;
       email = session && session.user ? session.user.email : null;
-      if (event === 'SIGNED_OUT' || (!email && was)) { account = new Map(); online.clear(); unwatch(); }
+      if (event === 'SIGNED_OUT' || (!email && was)) { account = new Map(); online.clear(); unwatch(); if (link) link.lost('signed_out'); }
       if (was !== email) emit();
     });
     return client;
@@ -96,6 +100,7 @@
 
   async function signOut() {
     unwatch();
+    if (link) link.lost('signed_out');
     try { if (client) await client.auth.signOut({ scope: 'local' }); } catch { /* sin internet: se borra igual */ }
     try { Object.keys(localStorage).filter((k) => AUTH_KEY.test(k)).forEach((k) => localStorage.removeItem(k)); } catch { /* nada */ }
     email = null;
@@ -106,7 +111,7 @@
 
   // ---------- ¿Está en casa? (pregunta por la WiFi a su última dirección) ----------
   async function checkHome(c) {
-    if (c.id === P.currentId && P.connected) { home.set(c.id, true); return; }
+    if (c.id === P.currentId && P.connected && !P.remote) { home.set(c.id, true); return; }
     if (!c.address) { home.set(c.id, false); return; }
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 1500);
@@ -118,12 +123,53 @@
     clearTimeout(t);
   }
 
+  // ---------- Canales privados pc:<id> (uno por ordenador, compartido entre "en línea" y la conexión) ----------
+  function channelFor(id) {
+    let entry = chans.get(id);
+    if (entry) return entry;
+    const ch = client.channel(`pc:${id}`, { config: { private: true } });
+    entry = { ch, users: new Set(), status: 'joining', waiters: [] };
+    ch.on('presence', { event: 'sync' }, () => {
+      if (chans.get(id) !== entry) return;
+      const st = ch.presenceState();
+      const on = !!(st.pc && st.pc.length);
+      online.set(id, on);
+      emit();
+      if (!on && link && link.id === id && link.ready) link.lost('gone'); // el ordenador se ha ido
+    });
+    ch.on('broadcast', { event: 'res' }, (m) => { if (chans.get(id) === entry && link && link.id === id) link.receive(m.payload); });
+    ch.subscribe((status) => {
+      if (chans.get(id) !== entry) return;
+      entry.status = status;
+      if (status === 'SUBSCRIBED') { entry.waiters.splice(0).forEach((w) => w(true)); return; }
+      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        online.set(id, false);
+        emit();
+        entry.waiters.splice(0).forEach((w) => w(false));
+        if (link && link.id === id) link.lost('channel');
+      }
+    });
+    chans.set(id, entry);
+    return entry;
+  }
+  function joined(entry) {
+    if (entry.status === 'SUBSCRIBED') return Promise.resolve(true);
+    return new Promise((resolve) => entry.waiters.push(resolve));
+  }
+  function release(id, who) {
+    const entry = chans.get(id);
+    if (!entry) return;
+    entry.users.delete(who);
+    if (entry.users.size) return;
+    chans.delete(id);
+    entry.waiters.splice(0).forEach((w) => w(false));
+    if (client) removing.set(id, client.removeChannel(entry.ch).catch(() => {}).finally(() => removing.delete(id)));
+  }
+
   // ---------- Mirar "en línea" mientras se ve la pantalla Mis ordenadores ----------
   function unwatch() {
     watching = false;
-    const old = channels;
-    channels = [];
-    if (client) old.forEach((ch) => client.removeChannel(ch).catch(() => {}));
+    for (const id of [...chans.keys()]) release(id, 'watch');
   }
 
   async function watch() {
@@ -132,15 +178,9 @@
     watching = true;
     await client.realtime.setAuth();
     for (const id of account.keys()) {
-      const ch = client.channel(`pc:${id}`, { config: { private: true } });
-      ch.on('presence', { event: 'sync' }, () => {
-        const st = ch.presenceState();
-        online.set(id, !!(st.pc && st.pc.length));
-        emit();
-      }).subscribe((status) => {
-        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') { online.set(id, false); emit(); }
-      });
-      channels.push(ch);
+      await removing.get(id);
+      if (!watching) return;
+      channelFor(id).users.add('watch');
     }
   }
 
@@ -176,10 +216,124 @@
     else if (P.screen === 'computers') refresh(true);
   });
 
+  // ---------- Cifrar y firmar (igual que lib/remote.js en el ordenador) ----------
+  const subtle = window.crypto && window.crypto.subtle;
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const hexBytes = (h) => new Uint8Array(h.match(/../g).map((x) => parseInt(x, 16)));
+  const toHex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const randomHex = (n) => toHex(crypto.getRandomValues(new Uint8Array(n)));
+  function b64(u8) {
+    let out = '';
+    for (let i = 0; i < u8.length; i += 0x8000) out += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return btoa(out);
+  }
+  const unb64 = (text) => Uint8Array.from(atob(text), (ch) => ch.charCodeAt(0));
+  let clockOffset = 0; // diferencia con la hora del ordenador (la dice él, firmada, si no cuadra)
+
+  async function keysFor(c) {
+    const aes = await subtle.importKey('raw', hexBytes(hmacSha256(c.secret, `cifrar|${c.id}|${c.deviceId}`)), 'AES-GCM', false, ['encrypt', 'decrypt']);
+    const mac = await subtle.importKey('raw', enc.encode(c.secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    return { aes, mac };
+  }
+  const sign = async (k, text) => toHex(await subtle.sign('HMAC', k.mac, enc.encode(text)));
+
+  async function seal(c, k, obj) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv }, k.aes, enc.encode(JSON.stringify(obj))));
+    const e = { d: c.deviceId, t: Date.now() + clockOffset, n: randomHex(12), iv: b64(iv), c: b64(ct) };
+    e.h = await sign(k, `pedir|${c.id}|${c.deviceId}|${e.t}|${e.n}|${e.iv}|${e.c}`);
+    return e;
+  }
+
+  async function unseal(c, k, e) {
+    if (!e || e.to !== c.deviceId || typeof e.c !== 'string' || typeof e.iv !== 'string') return null;
+    const good = await sign(k, `responder|${c.id}|${c.deviceId}|${e.t}|${e.n}|${e.iv}|${e.c}`);
+    if (good !== e.h) return null; // no lo ha firmado nuestro ordenador
+    try {
+      return JSON.parse(dec.decode(await subtle.decrypt({ name: 'AES-GCM', iv: unb64(e.iv) }, k.aes, unb64(e.c))));
+    } catch { return null; }
+  }
+
+  // ---------- Usar el panel por internet ----------
+  // open(c, { onMessage, onClose }) → { send(obj), close() }. Manda "hello"; el ordenador contesta auth_ok.
+  // Avisa cada 30 s de que sigue ahí; si el ordenador calla 70 s o se va de su canal, se da por perdida.
+  function open(c, handlers) {
+    if (link) link.lost('replaced');
+    const me = {
+      id: c.id, ready: false, closed: false, keys: null, seen: new Set(), heard: Date.now(), timer: null, retry: null,
+      queue: Promise.resolve(),
+      async receive(e) {
+        if (me.closed || !me.keys || !e || me.seen.has(e.n)) return; // repetido
+        const m = await unseal(c, me.keys, e);
+        if (!m || me.closed) return;
+        me.seen.add(e.n);
+        if (me.seen.size > 500) me.seen = new Set([...me.seen].slice(-250));
+        me.heard = Date.now();
+        if (m.type === 'remote_clock') { // nuestra hora no cuadra con la suya: se ajusta y se repite el saludo
+          clockOffset = Number(m.now) - Date.now();
+          if (me.retry) { const r = me.retry; me.retry = null; me.send(r); }
+          return;
+        }
+        if (m.type === 'auth_ok') me.ready = true;
+        if (m.type === 'pong') return;
+        handlers.onMessage(m);
+      },
+      send(obj) {
+        if (me.closed) return false;
+        if (obj.type === 'hello' && !me.ready) me.retry = obj;
+        me.queue = me.queue.then(async () => {
+          const entry = chans.get(c.id);
+          if (!entry || entry.status !== 'SUBSCRIBED') return;
+          await entry.ch.send({ type: 'broadcast', event: 'cmd', payload: await seal(c, me.keys, obj) });
+        }).catch(() => {});
+        return true;
+      },
+      lost(why) {
+        if (me.closed) return;
+        me.close(false);
+        handlers.onClose(why);
+      },
+      close(sayBye = true) {
+        if (me.closed) return;
+        if (sayBye && me.ready) me.send({ type: 'bye' });
+        me.closed = true;
+        clearInterval(me.timer);
+        if (link === me) link = null;
+        me.queue.then(() => release(c.id, 'link'));
+      },
+    };
+    link = me;
+    (async () => {
+      if (!subtle) throw new Error('sin cifrado');
+      me.keys = await keysFor(c);
+      const cl = await getClient();
+      if (!email) {
+        const { data } = await cl.auth.getSession();
+        email = data.session && data.session.user ? data.session.user.email : null;
+        if (!email) throw new Error('sin sesión');
+      }
+      await cl.realtime.setAuth();
+      await removing.get(c.id);
+      if (me.closed) return;
+      const entry = channelFor(c.id);
+      entry.users.add('link');
+      if (!(await joined(entry))) throw new Error('canal');
+      if (me.closed) return;
+      me.send({ type: 'hello' });
+      me.timer = setInterval(() => {
+        if (me.ready && Date.now() - me.heard > 70 * 1000) return me.lost('silence');
+        me.send({ type: 'ping' });
+      }, 30 * 1000);
+    })().catch(() => me.lost('fail'));
+    return me;
+  }
+
   P.cloud = {
     enabled: ENABLED,
     get email() { return email; },
-    signIn, signOut, refresh,
+    signIn, signOut, refresh, open,
+    // ¿Se puede intentar por internet? (hay sesión; si el ordenador no está, el intento falla solo)
+    canReach() { return ENABLED && !!(email || hasStoredSession()); },
     // Dónde está un ordenador vinculado: 'home', 'online', 'off' o null (aún no se sabe)
     where(id) {
       if (home.get(id)) return 'home';

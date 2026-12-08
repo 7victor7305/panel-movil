@@ -134,7 +134,7 @@
       const b = document.createElement('b');
       b.textContent = d.name;
       const small = document.createElement('small');
-      small.textContent = d.online ? 'Conectado ahora' : `Última vez: ${when(d.lastSeen)}`;
+      small.textContent = d.remote ? 'Conectado ahora por internet' : d.online ? 'Conectado ahora' : `Última vez: ${when(d.lastSeen)}`;
       text.append(b, small);
       const btn = document.createElement('button');
       btn.className = 'btn btn--danger' + (armed === d.id ? ' armed' : '');

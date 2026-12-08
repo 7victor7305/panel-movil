@@ -20,6 +20,7 @@ const pairing = require('./lib/pairing');
 const network = require('./lib/network');
 const tray = require('./lib/tray');
 const cloud = require('./lib/cloud');
+const remote = require('./lib/remote');
 const { PACKAGED, APP_DIR, DATA_DIR } = require('./lib/paths');
 const { version: VERSION } = require('./package.json');
 
@@ -161,6 +162,7 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 function send(ws, obj) {
+  if (ws.remote) return ws.post(obj); // móvil conectado por internet (ver "Desde fuera de casa")
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(obj));
 }
 
@@ -190,7 +192,7 @@ function queueShortcuts(targets) {
   return shortcutsQueue;
 }
 const sendShortcuts = (ws) => queueShortcuts(() => [ws]);
-const broadcastShortcuts = () => queueShortcuts(() => [...[...wss.clients].filter((c) => c.authed), ...pcWss.clients]);
+const broadcastShortcuts = () => queueShortcuts(() => [...phones().filter((c) => c.authed), ...pcWss.clients]);
 
 // Guarda la lista (venga de donde venga) y la reparte. Devuelve el mensaje de error, o null si todo va bien.
 async function saveShortcuts(items, from) {
@@ -214,7 +216,7 @@ async function runShortcut(id) {
 
 // ---------- Música: solo trabaja mientras algún móvil mira esa pantalla ----------
 function mediaSubscribers() {
-  return [...wss.clients].filter((c) => c.authed && c.mediaSub && c.readyState === c.OPEN);
+  return phones().filter((c) => c.authed && c.mediaSub && c.readyState === c.OPEN);
 }
 function updateMediaActive() { media.setActive(mediaSubscribers().length > 0); }
 media.on('state', (st) => { for (const c of mediaSubscribers()) send(c, { type: 'media', ...st }); });
@@ -330,26 +332,98 @@ wss.on('connection', (ws, req) => {
       return;
     }
 
-    // --- Ya identificado ---
-    if (msg.type === 'unpair') { // "Quitar" desde el móvil
-      pairing.remove(ws.deviceId);
-      console.log(`  ○ Móvil desvinculado desde el propio móvil (${from})`);
-      ws.close(1000, 'unpair');
-      pushPc();
-      return;
-    }
-    if (msg.type === 'test') {
-      console.log(`  ● Botón de prueba pulsado (${from})`);
-      playBeepOnLaptop();
-      return send(ws, { type: 'test_ok', host: os.hostname(), time: new Date().toISOString() });
-    }
-
-    handleAuthed(ws, msg, from).catch((err) => {
-      console.error('  ! Error:', err && err.message);
-      send(ws, { type: 'error', message: 'Ha ocurrido un error en el portátil.' });
-    });
+    handlePhone(ws, msg, from);
   });
 });
+
+// Órdenes de un móvil ya identificado: las mismas por la WiFi (/ws) y por internet (Supabase)
+function handlePhone(ws, msg, from) {
+  if (msg.type === 'unpair') { // "Quitar" desde el móvil
+    pairing.remove(ws.deviceId);
+    console.log(`  ○ Móvil desvinculado desde el propio móvil (${from})`);
+    ws.close(1000, 'unpair');
+    pushPc();
+    return;
+  }
+  if (msg.type === 'test') {
+    console.log(`  ● Botón de prueba pulsado (${from})`);
+    playBeepOnLaptop();
+    return send(ws, { type: 'test_ok', host: os.hostname(), time: new Date().toISOString() });
+  }
+
+  handleAuthed(ws, msg, from).catch((err) => {
+    console.error('  ! Error:', err && err.message);
+    send(ws, { type: 'error', message: 'Ha ocurrido un error en el portátil.' });
+  });
+}
+
+// ---------- Desde fuera de casa: móviles que llegan por internet (Supabase) ----------
+// Cada móvil conectado así es un "cliente" más, como los de /ws, para no repetir nada de lo de arriba.
+// Solo valen órdenes cifradas y firmadas con la clave de un móvil emparejado (lib/remote.js).
+const remoteClients = new Map(); // deviceId → cliente
+const REMOTE_IDLE_MS = 75 * 1000; // el móvil avisa cada 30 s; si calla más, se da por ido
+const REMOTE_MAX = 240 * 1024;   // Supabase (plan gratis) no deja pasar mensajes de más de 256 KB
+
+const phones = () => [...wss.clients, ...remoteClients.values()];
+
+function dropRemote(id) {
+  const rc = remoteClients.get(id);
+  if (!rc) return;
+  clearTimeout(rc.timer);
+  remoteClients.delete(id);
+  rc.readyState = 3;
+  updateMediaActive();
+  pushPc();
+}
+
+function remoteClient(device) {
+  let rc = remoteClients.get(device.id);
+  if (!rc) {
+    rc = {
+      remote: true, authed: true, deviceId: device.id, mediaSub: false, OPEN: 1, readyState: 1, timer: null,
+      post(obj) {
+        const d = pairing.find(this.deviceId);
+        if (!d || this.readyState !== 1) return;
+        let env = remote.seal(d, obj);
+        if (env.c.length > REMOTE_MAX) {
+          if (obj.type === 'media_cover') return; // sin carátula, pero la música sigue
+          const message = 'Es demasiado grande para mandarlo por internet.';
+          env = remote.seal(d, obj.type === 'browse_result' ? { type: 'browse_error', reqId: obj.reqId, message } : { type: 'error', message });
+        }
+        cloud.sendToPhones(env);
+      },
+      close() { dropRemote(this.deviceId); },
+    };
+    remoteClients.set(device.id, rc);
+  }
+  clearTimeout(rc.timer);
+  rc.timer = setTimeout(() => dropRemote(device.id), REMOTE_IDLE_MS);
+  return rc;
+}
+
+cloud.on('cmd', (envelope) => {
+  const r = remote.open(envelope);
+  if (!r) return; // sin firma buena de un móvil emparejado, repetida o dañada: ni se contesta
+  if (r.clock) { // firma buena pero la hora no cuadra: se le dice la nuestra (firmado) para que se ajuste
+    cloud.sendToPhones(remote.seal(r.device, { type: 'remote_clock', now: Date.now() }));
+    return;
+  }
+  const { device, msg } = r;
+  const isNew = !remoteClients.has(device.id);
+  const rc = remoteClient(device);
+  if (msg.type === 'hello') {
+    if (isNew) console.log(`  ✔ Móvil conectado por internet: ${device.name}`);
+    pairing.seen(device.id);
+    send(rc, { type: 'auth_ok', host: os.hostname(), address: ip ? `${ip}:${PORT}` : null, remote: true });
+    pushPc();
+    return;
+  }
+  if (msg.type === 'ping') return send(rc, { type: 'pong' });
+  if (msg.type === 'bye') return dropRemote(device.id);
+  handlePhone(rc, msg, 'internet');
+});
+// Sin conexión con Supabase, los móviles de fuera ya no nos oyen
+cloud.on('change', () => { if (!cloud.isOnline()) for (const id of [...remoteClients.keys()]) dropRemote(id); });
 
 // ---------- Ventana del ordenador: código QR, móviles emparejados y accesos rápidos ----------
 async function pcState() {
@@ -358,6 +432,7 @@ async function pcState() {
   // Lo que va tras "#" no viaja por la red: el código no queda en ningún registro.
   const url = code && ip ? `http://${ip}:${PORT}/vincular#id=${pairing.computerId}&c=${code.value}` : null;
   const online = new Set([...wss.clients].filter((c) => c.authed && c.readyState === c.OPEN).map((c) => c.deviceId));
+  const away = new Set([...remoteClients.keys()].filter((id) => !online.has(id)));
   return {
     type: 'state',
     name: os.hostname(),
@@ -367,7 +442,7 @@ async function pcState() {
     qr: url ? await QRCode.toString(url, { type: 'svg', margin: 2, errorCorrectionLevel: 'M' }) : null,
     apk: !!apkPath(),
     expiresIn: code ? code.expiresAt - Date.now() : 0,
-    devices: pairing.devices.map((d) => ({ ...d, online: online.has(d.id) })),
+    devices: pairing.devices.map((d) => ({ ...d, online: online.has(d.id) || away.has(d.id), remote: away.has(d.id) })),
     addressChanged,
     lastPaired,
   };
@@ -434,6 +509,8 @@ pcWss.on('connection', (ws) => {
     else if (msg.type === 'cancel_code') { pairing.cancelCode(); lastPaired = null; }
     else if (msg.type === 'dismiss_change') addressChanged = false;
     else if (msg.type === 'unlink') {
+      const far = remoteClients.get(String(msg.id));
+      if (far) { send(far, { type: 'auth_fail', reason: 'unpaired' }); dropRemote(far.deviceId); }
       pairing.remove(String(msg.id));
       for (const c of wss.clients) {
         if (c.deviceId === msg.id) {

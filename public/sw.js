@@ -1,5 +1,5 @@
 // Service worker mínimo: guarda la "cáscara" de la app para que abra al instante.
-const CACHE = 'panel-v11';
+const CACHE = 'panel-v12';
 // vendor/supabase.js no va aquí: solo lo usa la app de Android, que no usa este service worker
 const SHELL = ['/', '/style.css', '/app.js', '/manifest.webmanifest', '/icon-192.png', '/fonts/archivo.woff2', '/icons.js', '/shortcuts.js', '/music.js', '/computers.js', '/sha256.js', '/vendor/jsQR.js', '/cloud-config.js', '/cloud.js'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });

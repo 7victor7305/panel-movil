@@ -8,9 +8,11 @@
   const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
   let ws = null, authed = false, retry = 0, tries = 0, reconnectTimer = null, giveUpTimer = null, sentAt = 0, pairing = false;
+  // Por internet (solo en la app, con cuenta): far = conexión en marcha (public/cloud.js)
+  let far = null, farTimer = null, homeTimer = null, lastFarFail = 0, probe = null;
 
   // ---------- Mis ordenadores (guardados en el móvil) ----------
-  // { id, name, address, mdns, deviceId, secret, revoked }
+  // { id, name, address, mdns, deviceId, secret, revoked, lastVia: 'local' | 'remote' }
   let computers = [], currentId = null;
   try {
     const saved = JSON.parse(localStorage.getItem('computers')) || {};
@@ -44,7 +46,9 @@
   const layers = [];
   window.Panel = {
     send(obj) {
-      if (ws && ws.readyState === 1 && authed) { ws.send(JSON.stringify(obj)); return true; }
+      if (!authed) return false;
+      if (far) return far.send(obj); // por internet: las mismas órdenes, cifradas y firmadas
+      if (ws && ws.readyState === 1) { ws.send(JSON.stringify(obj)); return true; }
       return false;
     },
     on(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
@@ -58,6 +62,7 @@
     get computers() { return computers; },
     get currentId() { return currentId; },
     get connected() { return authed; },
+    get remote() { return authed && !!far; }, // conectado por internet, no por la WiFi
     native: NATIVE,
     select, rename, forget, pairFromUrl,
     emitCloud() { emit('cloud', {}); }, // la cuenta o el "en línea" han cambiado (cloud.js)
@@ -69,8 +74,12 @@
   function disconnect() {
     clearTimeout(reconnectTimer);
     clearTimeout(giveUpTimer);
+    clearTimeout(farTimer);
+    clearInterval(homeTimer);
     authed = false;
+    probe = null;
     if (search) { const s = search; search = null; s.cancel(); }
+    if (far) { const f = far; far = null; f.close(); }
     if (ws) { ws.onopen = ws.onmessage = ws.onclose = null; ws.close(); ws = null; }
   }
 
@@ -106,6 +115,20 @@
     setStatus('', 'Conectando…');
 
     const list = candidates(c);
+    // La última vez fue por internet: primero se mira deprisa si ya está en casa; si no, directo por internet
+    if (NATIVE && c.lastVia === 'remote' && tries === 0 && canRemote()) {
+      const mine = probe = {};
+      atHome(c).then((host) => {
+        if (probe !== mine) return; // mientras tanto se ha cambiado de ordenador, emparejado...
+        probe = null;
+        if (!host) return goRemote(c, list);
+        c.address = host;
+        c.lastVia = 'local';
+        store();
+        connect();
+      });
+      return;
+    }
     const address = list[tries % list.length];
     const sock = new WebSocket(`ws://${address}/ws`);
     ws = sock;
@@ -118,6 +141,7 @@
         retry = 0;
         tries = 0;
         c.address = m.address || address;
+        c.lastVia = 'local';
         store();
         setStatus('on', 'Conectado');
         $('trouble').hidden = true;
@@ -144,11 +168,103 @@
       if (c.revoked) return;
       setStatus('off', 'Sin conexión');
       tries++;
-      // En la app: si no está en ninguna dirección conocida, se busca por la WiFi (como mucho una vez por minuto)
-      if (NATIVE && tries >= list.length && Date.now() - lastSearch > 60 * 1000) return searchFor(c, list);
-      if (tries >= Math.max(3, list.length * 2)) showTrouble(c, 'lost');
-      reconnectTimer = setTimeout(connect, Math.min(1000 * 2 ** retry++, 8000));
+      // En la app, con cuenta: si no está en ninguna dirección conocida, se prueba por internet
+      if (NATIVE && tries >= list.length && canRemote()) return goRemote(c, list);
+      afterFail(c, list);
     };
+  }
+
+  function afterFail(c, list) {
+    // En la app: si no está en ninguna dirección conocida, se busca por la WiFi (como mucho una vez por minuto)
+    if (NATIVE && tries >= list.length && Date.now() - lastSearch > 60 * 1000) return searchFor(c, list);
+    if (tries >= Math.max(3, list.length * 2)) showTrouble(c, 'lost');
+    reconnectTimer = setTimeout(connect, Math.min(1000 * 2 ** retry++, 8000));
+  }
+
+  // ---------- Desde fuera de casa: por internet (solo en la app, con la cuenta iniciada) ----------
+  // Las órdenes y respuestas son las mismas que por la WiFi; public/cloud.js las cifra, firma y lleva.
+  function canRemote() {
+    const cl = window.Panel.cloud;
+    return !!(cl && cl.canReach() && Date.now() - lastFarFail > 20 * 1000);
+  }
+
+  function goRemote(c, list) {
+    ws = null;
+    setStatus('', 'Conectando por internet…');
+    const link = far = window.Panel.cloud.open(c, {
+      onMessage(m) {
+        if (far !== link) return;
+        if (!authed) {
+          if (m.type !== 'auth_ok') return;
+          clearTimeout(farTimer);
+          authed = true;
+          retry = 0;
+          tries = 0;
+          if (m.address) c.address = m.address; // así, al volver a casa, sabe dónde está
+          c.lastVia = 'remote';
+          store();
+          setStatus('on', 'Conectado por internet');
+          $('trouble').hidden = true;
+          emit('ready', m);
+          clearInterval(homeTimer);
+          homeTimer = setInterval(() => backHome(c), 20 * 1000);
+          return;
+        }
+        if (m.type === 'auth_fail') { // lo han desvinculado desde el ordenador
+          c.revoked = true;
+          store();
+          return connect();
+        }
+        if (m.type === 'test_ok') testOk(m);
+        emit(m.type, m);
+      },
+      onClose() {
+        if (far !== link) return;
+        far = null;
+        clearTimeout(farTimer);
+        clearInterval(homeTimer);
+        const was = authed;
+        authed = false;
+        emit('computers', {});
+        setStatus('off', 'Sin conexión');
+        if (was) { tries = 0; retry = 0; reconnectTimer = setTimeout(connect, 1000); return; }
+        lastFarFail = Date.now(); // no se vuelve a intentar por internet hasta dentro de 20 s
+        afterFail(c, list);
+      },
+    });
+    farTimer = setTimeout(() => { if (far === link && !authed) link.lost('timeout'); }, 10 * 1000);
+  }
+
+  // ¿Contesta por la WiFi en alguna de sus direcciones? (pregunta rápida a /hola)
+  function atHome(c) {
+    return new Promise((resolve) => {
+      const list = candidates(c);
+      let left = list.length;
+      if (!left) return resolve(null);
+      for (const host of list) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 1500);
+        fetch(`http://${host}/hola`, { signal: ctrl.signal, cache: 'no-store' })
+          .then((r) => r.json())
+          .then((h) => { if (h && h.id === c.id) resolve(host); })
+          .catch(() => {})
+          .finally(() => { clearTimeout(timer); if (--left === 0) resolve(null); });
+      }
+    });
+  }
+
+  // Conectado por internet: si vuelve a estar en casa, se pasa a la WiFi (más rápida y sin gastar datos)
+  async function backHome(c) {
+    if (!far || !authed || current() !== c) return;
+    const host = await atHome(c);
+    if (!host || !far || current() !== c) return;
+    c.address = host;
+    c.lastVia = 'local';
+    store();
+    disconnect();
+    tries = 0;
+    retry = 0;
+    connect();
   }
 
   // ---------- Reencontrar el ordenador si ha cambiado de dirección (solo en la app) ----------
@@ -221,15 +337,22 @@
     $('troubleTitle').textContent = why === 'revoked' ? 'Hay que volver a vincular' : `No encuentro «${c.name}»`;
     $('troubleText').textContent = why === 'revoked'
       ? `«${c.name}» ha desvinculado este móvil. En el ordenador, pulsa «Vincular móvil» y escanea el código otra vez.`
-      : NATIVE
+      : NATIVE && window.Panel.cloud && window.Panel.cloud.canReach()
+        ? 'Comprueba que está encendido y con Panel Móvil abierto. Fuera de casa, además, con «Permitir usar el panel fuera de casa» encendido. Lo sigo buscando.'
+        : NATIVE
         ? 'Comprueba que está encendido, con Panel Móvil abierto y en la misma WiFi que este móvil. Lo sigo buscando.'
         : 'Comprueba que está encendido, con el panel abierto y en la misma WiFi. Si su dirección ha cambiado, vincúlalo otra vez.';
     $('trouble').hidden = false;
   }
 
   // Al volver a la app (desbloquear el móvil, cambiar de app) reconecta ya, sin esperar.
+  // Por internet cada mensaje cuenta: al salir de la app se cierra, y al volver se abre otra vez.
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && current() && !pairing && (!ws || ws.readyState > 1)) {
+    if (document.visibilityState === 'hidden') {
+      if (far) { disconnect(); setStatus('off', 'Sin conexión'); emit('computers', {}); }
+      return;
+    }
+    if (current() && !pairing && !far && !probe && (!ws || ws.readyState > 1)) {
       retry = 0;
       connect();
     }
