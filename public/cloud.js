@@ -16,6 +16,8 @@
   const chans = new Map();          // id → { ch, users: Set('watch' | 'link'), status, waiters }
   let watching = false, lastRefresh = 0, refreshing = false;
   let link = null;                  // conexión por internet en marcha (una como mucho)
+  let leaving = false;              // true mientras cerramos sesión nosotros
+  let kicked = false;               // la sesión se cerró desde otro sitio (contraseña cambiada, cuenta borrada...)
   const removing = new Map();       // id → canal que se está cerrando (hay que esperar para abrirlo otra vez)
 
   const emit = () => P.emitCloud && P.emitCloud();
@@ -47,7 +49,11 @@
     client.auth.onAuthStateChange((event, session) => {
       const was = email;
       email = session && session.user ? session.user.email : null;
-      if (event === 'SIGNED_OUT' || (!email && was)) { account = new Map(); online.clear(); unwatch(); if (link) link.lost('signed_out'); }
+      if (event === 'SIGNED_OUT' || (!email && was)) {
+        if (!leaving && was) kicked = true;
+        account = new Map(); online.clear(); unwatch(); if (link) link.lost('signed_out');
+      }
+      if (email) kicked = false;
       if (was !== email) emit();
     });
     return client;
@@ -135,9 +141,11 @@
     if (!email) return 'Primero inicia sesión.';
     try {
       const c = await getClient();
+      leaving = true;
       const { error } = await c.rpc('delete_my_account');
+      leaving = false;
       if (error) return friendly(error);
-    } catch (err) { return friendly(err); }
+    } catch (err) { leaving = false; return friendly(err); }
     await signOut();
     return null;
   }
@@ -163,7 +171,10 @@
   async function signOut() {
     unwatch();
     if (link) link.lost('signed_out');
+    leaving = true;
     try { if (client) await client.auth.signOut({ scope: 'local' }); } catch { /* sin internet: se borra igual */ }
+    leaving = false;
+    kicked = false;
     try { Object.keys(localStorage).filter((k) => AUTH_KEY.test(k)).forEach((k) => localStorage.removeItem(k)); } catch { /* nada */ }
     email = null;
     account = new Map();
@@ -391,10 +402,24 @@
     return me;
   }
 
+  async function removeFromAccount(id) {
+    try {
+      const c = await getClient();
+      const { error } = await c.from('computers').delete().eq('id', id);
+      if (error) return friendly(error);
+      account.delete(id);
+      online.delete(id);
+      release(id, 'watch');
+      emit();
+      return null;
+    } catch (err) { return friendly(err); }
+  }
+
   P.cloud = {
     enabled: ENABLED,
     get email() { return email; },
-    signIn, signOut, refresh, open, forgot, reset, changePassword, deleteAccount,
+    signIn, signOut, refresh, open, forgot, reset, changePassword, deleteAccount, removeFromAccount,
+    get kicked() { return kicked; }, // para decir «se ha cerrado la sesión» en vez de nada
     // ¿Se puede intentar por internet? (hay sesión; si el ordenador no está, el intento falla solo)
     canReach() { return ENABLED && !!(email || hasStoredSession()); },
     // Dónde está un ordenador vinculado: 'home', 'online', 'off' o null (aún no se sabe)

@@ -146,7 +146,7 @@
     if (r.ok) {
       $('cuPwOld').value = $('cuPwNew').value = '';
       $('cuPwForm').hidden = true;
-      $('cuOk').textContent = 'Contraseña cambiada. Úsala también en el móvil.';
+      $('cuOk').textContent = r.message || 'Contraseña cambiada.';
     }
     render();
   });

@@ -511,6 +511,8 @@ input:focus-visible { outline: 3px solid var(--texto); outline-offset: 2px; }
 .acct__ok { margin: .8rem 0 0; color: var(--menta); font-weight: 800; }
 .acct__ok:empty { display: none; }
 .acct__forgot { margin-top: .6rem; }
+.acct__kicked { margin: 0 0 1rem; padding: .7rem .9rem; border-radius: 1rem; background: var(--noche); border: 2px solid var(--sol); font-weight: 700; }
+.pc-item--cloud .acct__link { margin: 0 1.3rem .9rem auto; font-size: .95rem; }
 #acctSheet .acct__actions--one { grid-template-columns: 1fr; }
 .welcome__see { margin-top: .8rem; }
 .pc-item--cloud { border-left-color: var(--cielo); border-style: dashed; border-left-style: solid; }

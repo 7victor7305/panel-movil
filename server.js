@@ -21,7 +21,7 @@ const network = require('./lib/network');
 const tray = require('./lib/tray');
 const cloud = require('./lib/cloud');
 const remote = require('./lib/remote');
-const { PACKAGED, APP_DIR, DATA_DIR } = require('./lib/paths');
+const { PACKAGED, APP_DIR, DATA_DIR, PC_NAME } = require('./lib/paths');
 const { version: VERSION } = require('./package.json');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -277,7 +277,7 @@ function authorize(ws, device) {
   ws.authed = true;
   ws.deviceId = device.id;
   pairing.seen(device.id);
-  send(ws, { type: 'auth_ok', host: os.hostname(), address: ip ? `${ip}:${PORT}` : null });
+  send(ws, { type: 'auth_ok', host: PC_NAME, address: ip ? `${ip}:${PORT}` : null });
   pushPc();
 }
 
@@ -292,7 +292,7 @@ wss.on('connection', (ws, req) => {
   ws.on('close', () => { clearTimeout(timer); updateMediaActive(); pushPc(); });
   ws.on('error', () => {});
 
-  send(ws, { type: 'hello', id: pairing.computerId, name: os.hostname(), nonce, mdns: MDNS ? `${MDNS}:${PORT}` : null });
+  send(ws, { type: 'hello', id: pairing.computerId, name: PC_NAME, nonce, mdns: MDNS ? `${MDNS}:${PORT}` : null });
 
   ws.on('message', (raw) => {
     let msg;
@@ -414,7 +414,7 @@ cloud.on('cmd', (envelope) => {
   if (msg.type === 'hello') {
     if (isNew) console.log(`  ✔ Móvil conectado por internet: ${device.name}`);
     pairing.seen(device.id);
-    send(rc, { type: 'auth_ok', host: os.hostname(), address: ip ? `${ip}:${PORT}` : null, remote: true });
+    send(rc, { type: 'auth_ok', host: PC_NAME, address: ip ? `${ip}:${PORT}` : null, remote: true });
     pushPc();
     return;
   }

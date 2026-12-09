@@ -121,6 +121,7 @@
     $('acctOut').hidden = !!mail;
     $('acctIn').hidden = !mail;
     $('acctWho').textContent = mail || '';
+    $('acctKicked').hidden = !!mail || !CLOUD.kicked;
     if (!mail) { disarmLogout(); disarmDelete(); }
 
     // Ordenadores de la cuenta que este móvil aún no tiene: se ven, pero hay que vincularlos en casa
@@ -145,6 +146,23 @@
       text.append(name, sub, reach(r.online ? 'online' : 'off'));
       row.append(ic, text);
       li.append(row);
+      // Ordenadores que ya no se usan (otra instalación, uno vendido...): se pueden quitar de la cuenta
+      const out = document.createElement('button');
+      out.type = 'button';
+      out.className = 'acct__link acct__link--danger';
+      out.textContent = 'Quitar de la cuenta';
+      out.addEventListener('click', async () => {
+        if (!out.classList.contains('armed')) {
+          out.classList.add('armed');
+          out.textContent = '¿Quitarlo? Toca otra vez';
+          setTimeout(() => { if (out.isConnected) { out.classList.remove('armed'); out.textContent = 'Quitar de la cuenta'; } }, 4000);
+          return;
+        }
+        out.disabled = true;
+        const error = await CLOUD.removeFromAccount(r.id);
+        if (error) notify(error);
+      });
+      li.append(out);
       ul.append(li);
     }
   }
@@ -232,7 +250,8 @@
       $('acctError').textContent = error || '';
       if (error) return;
       if (mode === 'forgot') { setMode('code'); $('acctCode').focus(); return; }
-      if (mode === 'password' || mode === 'code') $('acctOk').textContent = 'Contraseña cambiada.';
+      if (mode === 'password') $('acctOk').textContent = 'Contraseña cambiada. En tus otros dispositivos tendrás que volver a iniciar sesión con ella.';
+      if (mode === 'code') $('acctOk').textContent = 'Contraseña cambiada.';
       P.closeLayer();
       if (fromWelcome && P.screen === 'welcome') setTimeout(seeAccount, 50); // tras cerrar la hoja
       else CLOUD.refresh(true);
