@@ -114,6 +114,8 @@
 .cu__detail:empty { display: none; }
 .cu__link { display: inline-block; margin: .8rem 0 0; padding: .2rem 0; border: 0; background: none; color: var(--cielo); font: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 .cu__link:hover { color: var(--texto); }
+.cu__link--danger { color: #ff8a7e; }
+.cu__link.armed { color: var(--ink); background: var(--coral); border-radius: 999px; padding: .35rem .9rem; text-decoration: none; }
 .cu__more { margin-top: 1.2rem; padding-top: .4rem; border-top: 2px solid var(--borde); }
 .cu__more form { margin-top: .9rem; }
 .cu__del { width: 100%; margin: 1rem 0 0; min-height: 3rem; cursor: pointer; }

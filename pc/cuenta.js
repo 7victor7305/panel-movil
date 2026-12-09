@@ -47,7 +47,7 @@
     $('cuDetail').textContent = st.enabled ? st.detail || '' : 'Mientras esté apagado, este ordenador no se conecta a internet para nada de esto.';
     if (signedIn) $('cuForgot').hidden = true;
     else if (!$('cuForgot').hidden) $('cuForm').hidden = true; // se está recuperando la contraseña
-    for (const id of ['cuLogin', 'cuSignup', 'cuLogout', 'cuEmail', 'cuPass', 'cuFGo', 'cuPwGo', 'cuDelete']) $(id).disabled = busy;
+    for (const id of ['cuLogin', 'cuSignup', 'cuLogout', 'cuLogoutAll', 'cuEmail', 'cuPass', 'cuFGo', 'cuPwGo', 'cuDelete']) $(id).disabled = busy;
   }
 
   async function account(type) {
@@ -60,7 +60,8 @@
     if (r.ok) $('cuPass').value = '';
     else $('cuError').textContent = r.message || 'No se ha podido.';
     render();
-    if (r.ok && type === 'cloud_logout' && r.message) $('cuDetail').textContent = r.message;
+    if (r.ok && (type === 'cloud_logout' || type === 'cloud_logout_all') && r.message) $('cuDetail').textContent = r.message;
+    else if (r.ok && type === 'cloud_logout_all') $('cuDetail').textContent = 'Sesión cerrada en todos tus dispositivos. Cada uno tendrá que volver a entrar.';
   }
 
   $('cuForm').addEventListener('submit', (e) => { e.preventDefault(); account('cloud_login'); });
@@ -84,6 +85,26 @@
     $('cuLogout').classList.remove('armed');
     $('cuLogout').textContent = 'Cerrar sesión';
   }
+
+  // ---------- Cerrar sesión en todos mis dispositivos (dos clics) ----------
+  let allArmed = false, allTimer = null;
+  function allDisarm() {
+    allArmed = false;
+    clearTimeout(allTimer);
+    $('cuLogoutAll').classList.remove('armed');
+    $('cuLogoutAll').textContent = 'Cerrar sesión en todos mis dispositivos';
+  }
+  $('cuLogoutAll').addEventListener('click', () => {
+    if (!allArmed) {
+      allArmed = true;
+      $('cuLogoutAll').classList.add('armed');
+      $('cuLogoutAll').textContent = '¿Cerrar en todos? Pulsa otra vez';
+      allTimer = setTimeout(allDisarm, 5000);
+      return;
+    }
+    allDisarm();
+    account('cloud_logout_all');
+  });
 
   // ---------- He olvidado mi contraseña ----------
   let step = 1;

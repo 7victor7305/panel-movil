@@ -486,6 +486,7 @@ function handlePcShortcuts(ws, msg) {
     cloud_login: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.signIn(msg.email, msg.password, false)) }),
     cloud_signup: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.signIn(msg.email, msg.password, true)) }),
     cloud_logout: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.signOut()) }),
+    cloud_logout_all: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.signOutAll()) }),
     cloud_toggle: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.setEnabled(msg.on === true)) }),
     cloud_forgot: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.forgot(msg.email)) }),
     cloud_reset: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.reset(msg.email, msg.code, msg.password)) }),

@@ -168,11 +168,18 @@
     } catch (err) { return friendly(err); }
   }
 
-  async function signOut() {
+  // everywhere = «Cerrar sesión en todos mis dispositivos» (por si se pierde un móvil). Devuelve un error o null.
+  async function signOut(everywhere = false) {
     unwatch();
     if (link) link.lost('signed_out');
     leaving = true;
-    try { if (client) await client.auth.signOut({ scope: 'local' }); } catch { /* sin internet: se borra igual */ }
+    let problem = null;
+    try {
+      if (client) {
+        const out = await client.auth.signOut({ scope: everywhere ? 'global' : 'local' });
+        if (everywhere && out.error) problem = 'No se ha podido cerrar en los demás dispositivos (¿sin internet?). En este sí se ha cerrado.';
+      }
+    } catch { if (everywhere) problem = 'No se ha podido cerrar en los demás dispositivos (¿sin internet?). En este sí se ha cerrado.'; }
     leaving = false;
     kicked = false;
     try { Object.keys(localStorage).filter((k) => AUTH_KEY.test(k)).forEach((k) => localStorage.removeItem(k)); } catch { /* nada */ }
@@ -180,7 +187,26 @@
     account = new Map();
     online.clear();
     emit();
+    return problem;
   }
+
+  // ¿Sigue valiendo la sesión? Si se cerró desde otro dispositivo, Supabase lo dice y supabase-js la borra
+  // (avisa con SIGNED_OUT → kicked). Se mira al volver a la app, al abrir Mis ordenadores y cada 5 minutos.
+  let lastCheck = 0;
+  async function check(force) {
+    if (!client || !email || leaving || (!force && Date.now() - lastCheck < 60 * 1000)) return;
+    lastCheck = Date.now();
+    try {
+      const { error } = await client.auth.getUser();
+      if (error && email && /session|jwt|not.?found|missing/i.test(`${error.message} ${error.code}`) && !/fetch|network/i.test(error.message)) {
+        kicked = true;
+        await signOut();
+        kicked = true; // signOut lo borra: aquí sí ha sido desde fuera
+        emit();
+      }
+    } catch { /* sin internet: no se sabe */ }
+  }
+  setInterval(() => { if (!document.hidden) check(true); }, 5 * 60 * 1000);
 
   // ---------- ¿Está en casa? (pregunta por la WiFi a su última dirección) ----------
   async function checkHome(c) {
@@ -281,13 +307,13 @@
 
   P.on('screen', (which) => {
     if (!ENABLED) return;
-    if (which === 'computers') refresh(true);
+    if (which === 'computers') { check(); refresh(true); }
     else if (watching) unwatch();
   });
   document.addEventListener('visibilitychange', () => {
     if (!ENABLED) return;
     if (document.hidden) unwatch();
-    else if (P.screen === 'computers') refresh(true);
+    else { check(); if (P.screen === 'computers') refresh(true); }
   });
 
   // ---------- Cifrar y firmar (igual que lib/remote.js en el ordenador) ----------
@@ -386,6 +412,8 @@
         email = data.session && data.session.user ? data.session.user.email : null;
         if (!email) throw Object.assign(new Error('sin sesión'), { why: 'signed_out' });
       }
+      await check();
+      if (!email) throw Object.assign(new Error('sin sesión'), { why: 'signed_out' });
       await cl.realtime.setAuth();
       await removing.get(c.id);
       if (me.closed) return;
@@ -418,7 +446,7 @@
   P.cloud = {
     enabled: ENABLED,
     get email() { return email; },
-    signIn, signOut, refresh, open, forgot, reset, changePassword, deleteAccount, removeFromAccount,
+    signIn, signOut, signOutAll: () => signOut(true), check, refresh, open, forgot, reset, changePassword, deleteAccount, removeFromAccount,
     get kicked() { return kicked; }, // para decir «se ha cerrado la sesión» en vez de nada
     // ¿Se puede intentar por internet? (hay sesión; si el ordenador no está, el intento falla solo)
     canReach() { return ENABLED && !!(email || hasStoredSession()); },

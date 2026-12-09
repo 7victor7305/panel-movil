@@ -339,14 +339,17 @@
     offline: ['Sin internet', 'Este móvil no tiene internet y no encuentra «%» por la WiFi. Conéctate a una WiFi o activa los datos.'],
     timeout: ['No contesta', 'No contesta ni por la WiFi ni por internet. Comprueba que está encendido, con Panel Móvil abierto y con «Permitir usar el panel fuera de casa» encendido en su pestaña «Cuenta».'],
     denied: ['No está en tu cuenta', '«%» no está en la cuenta con la que has entrado. En el ordenador, pestaña «Cuenta», entra con el mismo correo y enciende «Permitir usar el panel fuera de casa».'],
-    signed_out: ['Tu sesión ha caducado', 'Para usarlo fuera de casa, vuelve a iniciar sesión en Mis ordenadores › Fuera de casa.'],
+    signed_out: ['Se cerró la sesión', 'Se cerró la sesión desde otro dispositivo (o ha caducado). Para usarlo fuera de casa, vuelve a entrar en Mis ordenadores › Fuera de casa.'],
     fail: ['No llego por internet', 'El servicio de cuentas no responde ahora mismo (si lleva días sin usarse, puede estar en pausa). Inténtalo más tarde, o en casa por la WiFi.'],
     channel: ['No llego por internet', 'La conexión por internet falla ahora mismo. Lo sigo intentando.'],
   };
 
   function showTrouble(c, why) {
     if (why === 'revoked') setStatus('off', 'Desvinculado');
-    const info = why === 'lost' && NATIVE && farWhy && Date.now() - lastFarFail < 90 * 1000 ? FAR_TEXT[farWhy] : null;
+    const cl = window.Panel.cloud;
+    const info = why !== 'lost' || !NATIVE ? null
+      : cl && cl.kicked ? FAR_TEXT.signed_out
+      : farWhy && Date.now() - lastFarFail < 90 * 1000 ? FAR_TEXT[farWhy] : null;
     if (info) {
       $('troubleTitle').textContent = info[0];
       $('troubleText').textContent = info[1].replace('%', c.name);

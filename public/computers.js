@@ -122,7 +122,7 @@
     $('acctIn').hidden = !mail;
     $('acctWho').textContent = mail || '';
     $('acctKicked').hidden = !!mail || !CLOUD.kicked;
-    if (!mail) { disarmLogout(); disarmDelete(); }
+    if (!mail) { disarmLogout(); disarmDelete(); disarmAll(); }
 
     // Ordenadores de la cuenta que este móvil aún no tiene: se ven, pero hay que vincularlos en casa
     const extra = mail ? CLOUD.unpaired() : [];
@@ -271,6 +271,29 @@
       CLOUD.signOut();
     });
   }
+  // «Cerrar sesión en todos mis dispositivos»: dos toques
+  let allArmed = false, allTimer = null;
+  function disarmAll() {
+    clearTimeout(allTimer);
+    allArmed = false;
+    $('acctAll').classList.remove('armed');
+    $('acctAll').textContent = 'Cerrar sesión en todos mis dispositivos';
+  }
+  if (CLOUD) {
+    $('acctAll').addEventListener('click', async () => {
+      if (!allArmed) {
+        allArmed = true;
+        $('acctAll').classList.add('armed');
+        $('acctAll').textContent = '¿Cerrar en todos? Toca otra vez';
+        allTimer = setTimeout(disarmAll, 5000);
+        return;
+      }
+      disarmAll();
+      const problem = await CLOUD.signOutAll();
+      notify(problem || 'Sesión cerrada en todos tus dispositivos.');
+    });
+  }
+
   // «Borrar mi cuenta»: dos toques
   let delArmed = false, delTimer = null;
   function disarmDelete() {
