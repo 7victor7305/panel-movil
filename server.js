@@ -22,6 +22,7 @@ const tray = require('./lib/tray');
 const cloud = require('./lib/cloud');
 const remote = require('./lib/remote');
 const screenShare = require('./lib/screen');
+const rutinas = require('./lib/rutinas');
 const { PACKAGED, APP_DIR, DATA_DIR, PC_NAME } = require('./lib/paths');
 const { version: VERSION } = require('./package.json');
 
@@ -209,7 +210,12 @@ async function saveShortcuts(items, from) {
   return null;
 }
 
-async function runShortcut(id) {
+async function runShortcut(id, origin) {
+  const item = shortcuts.find(String(id || ''));
+  if (item && item.type === 'rutina') {
+    if (!origin) return { ok: false, name: item.name, message: 'Las rutinas se prueban con su botón «Probar».' };
+    return { name: item.name, rutina: true, ...(await rutinas.start(item.target, origin)) };
+  }
   const r = await shortcuts.open(String(id || ''));
   console.log(`  ▶ ${r.ok ? 'Abierto' : 'No se pudo abrir'}: ${r.name || id}${r.ok ? '' : ' — ' + r.message}`);
   return r;
@@ -276,7 +282,19 @@ async function handleAuthed(ws, msg, ip) {
     }
 
     case 'run':
-      return send(ws, { type: 'run_result', id: msg.id, ...(await runShortcut(msg.id)) });
+      return send(ws, { type: 'run_result', id: msg.id, ...(await runShortcut(msg.id, phoneOrigin(ws))) });
+
+    // ---------- Rutinas: el móvil solo las ve, las lanza (con «run»), contesta y para ----------
+    case 'rutinas_get':
+      return send(ws, { type: 'rutinas', list: rutinas.summary() });
+    case 'rutina_respuesta':
+      if (!rutinas.answer(Number(msg.runId), msg.option, ws.deviceId)) send(ws, { type: 'rutina_pregunta_fin', runId: Number(msg.runId) });
+      return;
+    case 'rutina_parar': {
+      const dev = pairing.find(ws.deviceId);
+      rutinas.stop(`desde el móvil «${dev ? dev.name : 'Móvil'}»`);
+      return;
+    }
 
     case 'browse': {
       try {
@@ -294,7 +312,15 @@ function authorize(ws, device) {
   ws.deviceId = device.id;
   pairing.seen(device.id);
   send(ws, { type: 'auth_ok', host: PC_NAME, address: ip ? `${ip}:${PORT}` : null });
+  send(ws, rutinas.state());
+  rutinas.rebind(device.id, ws); // si había lanzado una rutina, sus preguntas le siguen llegando
   pushPc();
+}
+
+// Quién lanza una rutina (para mandarle sus preguntas y avisos)
+function phoneOrigin(ws) {
+  const dev = pairing.find(ws.deviceId);
+  return { label: `el móvil «${dev ? dev.name : 'Móvil'}»`, key: ws.deviceId, ws };
 }
 
 wss.on('connection', (ws, req) => {
@@ -432,6 +458,8 @@ cloud.on('cmd', (envelope) => {
     if (isNew) console.log(`  ✔ Móvil conectado por internet: ${device.name}`);
     pairing.seen(device.id);
     send(rc, { type: 'auth_ok', host: PC_NAME, address: ip ? `${ip}:${PORT}` : null, remote: true });
+    send(rc, rutinas.state());
+    rutinas.rebind(device.id, rc);
     pushPc();
     return;
   }
@@ -501,6 +529,36 @@ function handlePcShortcuts(ws, msg) {
       send(ws, { type: 'apps', reqId, apps: entries.map(({ name, path: target }) => ({ name, path: target })) });
     },
   };
+  // Rutinas: SOLO se crean y editan aquí (la ventana del ordenador). Todo pasa por la validación de lib/rutinas.js
+  Object.assign(jobs, {
+    rutinas_get: () => send(ws, { type: 'rutinas_full', reqId, list: rutinas.list, templates: rutinas.templates() }),
+    rutina_save: async () => {
+      let r;
+      try { r = rutinas.saveRutina(msg.rutina); } catch (err) {
+        if (!err.userMessage) throw err;
+        return send(ws, { type: 'rutina_error', reqId, message: err.message });
+      }
+      // Una rutina nueva aparece también como botón en la cuadrícula (luego se puede quitar o mover)
+      if (msg.addTile && !shortcuts.load().some((i) => i.type === 'rutina' && i.target === r.id)) {
+        const items = shortcuts.load();
+        if (items.length < 60) {
+          items.push({ id: 'r' + r.id.slice(0, 30), name: r.name, type: 'rutina', target: r.id, icon: r.icon, color: r.color });
+          shortcuts.save(shortcuts.validateList(items));
+        }
+      }
+      await broadcastShortcuts();
+      send(ws, { type: 'rutina_saved', reqId, id: r.id });
+    },
+    rutina_delete: async () => {
+      rutinas.deleteRutina(String(msg.id || ''));
+      shortcuts.dropRutina(String(msg.id || ''));
+      await broadcastShortcuts();
+      send(ws, { type: 'rutina_saved', reqId, id: null });
+    },
+    rutina_test: async () => send(ws, { type: 'rutina_started', reqId, ...(await rutinas.start(String(msg.id || ''), { label: 'la ventana del ordenador', key: 'pc', ws })) }),
+    rutina_parar: () => { rutinas.stop('desde la ventana del ordenador'); },
+    rutina_respuesta: () => { rutinas.answer(Number(msg.runId), msg.option, 'pc'); },
+  });
   // Cuenta de Supabase (pestaña «Cuenta»): la contraseña solo pasa por aquí, no se guarda
   Object.assign(jobs, {
     cloud_login: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.signIn(msg.email, msg.password, false)) }),
@@ -557,8 +615,20 @@ pcWss.on('connection', (ws) => {
   pushPc();
   sendShortcuts(ws);
   send(ws, cloud.getStatus());
+  send(ws, rutinas.state());
 });
 cloud.on('change', () => { const st = cloud.getStatus(); for (const c of pcWss.clients) send(c, st); });
+// Rutinas: avisos y preguntas a quien la lanzó; el estado («en marcha, paso 3 de 6») a todos
+shortcuts.setRutinas({ exists: rutinas.exists, steps: (id) => (rutinas.get(id) || { steps: [] }).steps.length });
+rutinas.attach({
+  toOrigin: (origin, obj) => { if (origin && origin.ws) send(origin.ws, obj); },
+  broadcast: (obj) => { for (const c of [...phones().filter((x) => x.authed), ...pcWss.clients]) send(c, obj); },
+});
+rutinas.on('list', () => {
+  for (const c of phones().filter((x) => x.authed)) send(c, { type: 'rutinas', list: rutinas.summary() });
+  for (const c of pcWss.clients) send(c, { type: 'rutinas_full', list: rutinas.list, templates: rutinas.templates() });
+});
+
 // Quién está viendo la pantalla: se dice en la ventana y en el icono de la bandeja
 screenShare.on('change', (names) => { pushPc(); tray.setWatching(names); });
 

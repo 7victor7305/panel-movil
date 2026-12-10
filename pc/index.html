@@ -26,6 +26,18 @@
       <button class="btn btn--danger" type="button" id="watchingCut">Cortar</button>
     </div>
 
+    <!-- Rutina en marcha: siempre a la vista, con «Parar» -->
+    <div class="rtb" id="rtBanner" role="status" aria-live="polite" hidden>
+      <span class="rtb__ic" aria-hidden="true">▸</span>
+      <div class="rtb__body">
+        <b id="rtBannerTitle"></b>
+        <span id="rtBannerStep"></span>
+        <p class="rtb__msg" id="rtBannerMsg" hidden></p>
+        <div class="rtb__q" id="rtBannerQ" hidden></div>
+      </div>
+      <button class="btn btn--danger" type="button" id="rtBannerStop">Parar</button>
+    </div>
+
     <div class="notice" id="notice" role="alert" hidden>
       <p><b>La dirección de este ordenador ha cambiado.</b> La app de Android lo encontrará sola. Si usas el navegador del móvil, vincúlalo otra vez.</p>
       <button class="btn" id="dismiss">Entendido</button>
@@ -112,7 +124,10 @@
       <section class="ac__phone" aria-labelledby="hAc">
         <header class="ac__phonehead">
           <h2 id="hAc">Accesos rápidos</h2>
-          <button type="button" class="btn btn--main ac__new" id="acNew">Nuevo acceso</button>
+          <div class="ac__newrow">
+            <button type="button" class="btn ac__new" id="rtNew">Nueva rutina</button>
+            <button type="button" class="btn btn--main ac__new" id="acNew">Nuevo acceso</button>
+          </div>
         </header>
         <div class="ac__scroll" id="acScroll">
           <div class="grid" id="acGrid"></div>
@@ -126,6 +141,52 @@
           <h2>Edita desde aquí</h2>
           <p class="pc__lead">Haz clic en un acceso para cambiarlo, o crea uno nuevo. Los cambios llegan <b>al momento</b> a tus móviles.</p>
         </div>
+
+        <!-- Editor de rutinas: solo existe aquí, en el ordenador -->
+        <form id="rtForm" autocomplete="off" novalidate hidden>
+          <h2 id="rtTitle">Nueva rutina</h2>
+          <p class="pc__lead rt-lead">Una rutina hace varios pasos seguidos y puede preguntarte en el móvil. Solo se crean aquí; el móvil las lanza.</p>
+          <div class="rt-tpl" id="rtTemplates" hidden></div>
+          <label class="field">
+            <span class="field__label">Nombre</span>
+            <input id="rtName" type="text" maxlength="30" placeholder="Por ejemplo: Modo estudio">
+          </label>
+          <div class="field">
+            <span class="field__label">Icono</span>
+            <div class="icons ac__icons" id="rtIcons" role="radiogroup" aria-label="Icono"></div>
+          </div>
+          <div class="field">
+            <span class="field__label">Color</span>
+            <div class="colors ac__colors" id="rtColors" role="radiogroup" aria-label="Color"></div>
+          </div>
+          <div class="field">
+            <span class="field__label">Pasos <small class="rt-count" id="rtCount"></small></span>
+            <ol class="rsteps" id="rtSteps"></ol>
+            <div class="rt-add">
+              <label for="rtAddType" class="field__label">Añadir paso</label>
+              <select id="rtAddType">
+                <option value="abrir">Abrir (programa, carpeta, web o archivo)</option>
+                <option value="esperar_programa">Esperar a que se abra un programa</option>
+                <option value="esperar_ventana">Esperar a una ventana</option>
+                <option value="preguntar">Preguntar en el móvil</option>
+                <option value="avisar">Avisar en el móvil</option>
+                <option value="esperar">Esperar unos segundos</option>
+                <option value="musica">Música (pausar, seguir, volumen)</option>
+              </select>
+              <button type="button" class="btn ac__small" id="rtAdd">Añadir</button>
+            </div>
+          </div>
+          <div class="ac__bar">
+            <p class="form__error" id="rtError" role="alert"></p>
+            <div class="ac__actions">
+              <button type="submit" class="btn btn--main" id="rtSave">Guardar</button>
+              <button type="button" class="btn" id="rtTest">Probar</button>
+              <button type="button" class="btn" id="rtClose">Cerrar</button>
+              <button type="button" class="btn btn--danger" id="rtDelete">Quitar</button>
+            </div>
+          </div>
+          <p class="ac__foot">«Probar» la ejecuta aquí, paso a paso; las preguntas salen arriba. Solo puede hacer lo de la lista de pasos: nunca borra ni cambia archivos.</p>
+        </form>
 
         <form id="acForm" autocomplete="off" novalidate hidden>
           <h2 id="acTitle">Nuevo acceso</h2>
@@ -303,6 +364,7 @@
   <script src="/icons.js"></script>
   <script src="/pc/pc.js"></script>
   <script src="/pc/accesos.js"></script>
+  <script src="/pc/rutinas.js"></script>
   <script src="/pc/cuenta.js"></script>
 </body>
 </html>

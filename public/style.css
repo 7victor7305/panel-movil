@@ -504,6 +504,34 @@ input:focus-visible { outline: 3px solid var(--texto); outline-offset: 2px; }
 .acct .form__error:empty, #acctSheet .form__error:empty { min-height: 0; }
 .welcome__acct { margin-top: 1.8rem; }
 
+/* Rutinas: marca en la cuadrícula, elegirla en el editor y tarjeta de abajo mientras va */
+.tile__steps { display: block; margin-top: .15rem; color: var(--apagado); font-size: .78rem; font-weight: 800; }
+.rutlist { display: grid; gap: .5rem; }
+.rutpick { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .7rem; min-height: 3.2rem; padding: .5rem .9rem; border-radius: 1rem; border: 2px solid var(--borde); background: var(--noche); color: var(--texto); font: inherit; font-weight: 800; text-align: left; }
+.rutpick small { color: var(--apagado); }
+.rutpick.is-on { border-color: var(--lila); box-shadow: inset 6px 0 0 var(--lila); }
+.rt {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; display: grid; gap: .7rem;
+  padding: 1rem 1.1rem calc(1rem + env(safe-area-inset-bottom)); border-radius: 1.6rem 1.6rem 0 0;
+  border: 2px solid var(--borde); border-bottom: 0; border-top: 5px solid var(--lila); background: var(--panel);
+  box-shadow: 0 -12px 30px rgba(0, 0, 0, .45);
+}
+.rt__head { display: flex; align-items: center; gap: .7rem; }
+.rt__ic { flex: none; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 50%; background: var(--lila); color: var(--ink); font-weight: 900; }
+.rt__title { flex: 1; min-width: 0; display: grid; }
+.rt__title b { font-size: 1.05rem; overflow-wrap: anywhere; }
+.rt__title small { color: var(--apagado); }
+.rt__stop { flex: none; width: auto; margin: 0; min-height: 2.8rem; padding: 0 1.2rem; }
+.rt__msg { margin: 0; padding: .8rem 1rem; border-radius: 1rem; background: var(--noche); font-weight: 800; }
+.rt__msg.is-uac { border: 3px solid var(--sol); }
+.rt__q { display: grid; gap: .6rem; }
+.rt__qtext { margin: 0; font-size: 1.25rem; font-weight: 850; }
+.rt__opts { display: grid; gap: .55rem; }
+.rt__opts .btn { margin: 0; min-height: 3.6rem; font-size: 1.1rem; }
+.rt__qtime { color: var(--apagado); }
+.rt__ok { margin: 0; }
+body.has-rt { padding-bottom: 12rem; }
+
 /* «Pantalla»: ver la del ordenador (color sol) */
 .live { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .7rem; border-radius: 999px; border: 2px solid var(--sol); font-weight: 800; font-size: .85rem; white-space: nowrap; }
 .live__dot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--coral); animation: parpadeo 1.2s infinite; }

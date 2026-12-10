@@ -82,7 +82,7 @@ step('Copiando la web del móvil, la ventana del ordenador y los ayudantes');
 fs.cpSync(path.join(ROOT, 'public'), path.join(APP, 'public'), { recursive: true });
 fs.cpSync(path.join(ROOT, 'pc'), path.join(APP, 'pc'), { recursive: true });
 fs.mkdirSync(path.join(APP, 'lib'));
-for (const f of ['media-helper.ps1', 'tray.ps1', 'dialog.ps1', 'screen-helper.ps1']) fs.copyFileSync(path.join(ROOT, 'lib', f), path.join(APP, 'lib', f));
+for (const f of ['media-helper.ps1', 'tray.ps1', 'dialog.ps1', 'screen-helper.ps1', 'rutinas-helper.ps1']) fs.copyFileSync(path.join(ROOT, 'lib', f), path.join(APP, 'lib', f));
 fs.copyFileSync(path.join(ROOT, 'icon.ico'), path.join(APP, 'icon.ico'));
 // La app de Android va dentro: el ordenador la reparte a los móviles desde "Vincular móvil"
 const apk = path.join(DIST, `PanelMovil-${version}.apk`);

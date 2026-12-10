@@ -77,6 +77,12 @@
     name.className = 'tile__name';
     name.textContent = it.name;
     text.append(name);
+    if (it.type === 'rutina') { // marca para distinguir una rutina de un acceso normal
+      const st = document.createElement('span');
+      st.className = 'tile__steps';
+      st.textContent = `▸ ${it.steps || 0} ${it.steps === 1 ? 'paso' : 'pasos'}`;
+      text.append(st);
+    }
     if (it.problem) {
       const warn = document.createElement('span');
       warn.className = 'tile__warn';
@@ -105,6 +111,11 @@
     const tile = e.target.closest('.tile');
     if (!tile || dragMoved) return;
     const it = items.find((i) => i.id === tile.dataset.id);
+    if (it && it.type === 'rutina') { // las rutinas tienen su propio editor (pc/rutinas.js)
+      if (dirty()) { requestOpen(it); return; }
+      closeEditor();
+      return window.PCRutinas && window.PCRutinas.open(it.target);
+    }
     if (it) requestOpen(it);
   });
 
@@ -218,6 +229,7 @@
     $('acTitle').textContent = item ? 'Editar acceso' : 'Nuevo acceso';
     nameIn.value = draft.name;
     urlIn.value = draft.type === 'url' ? draft.target : '';
+    if (window.PCRutinas) window.PCRutinas.close();
     $('acIdle').hidden = true;
     form.hidden = false;
     sync();
@@ -231,6 +243,7 @@
     $('acIdle').hidden = false;
     render();
   }
+  window.PCAccesos = { close: () => { if (draft) closeEditor(); } };
 
   function sync() {
     for (const b of $('acType').children) b.setAttribute('aria-checked', String(b.dataset.v === draft.type));

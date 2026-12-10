@@ -88,6 +88,22 @@
     </section>
   </main>
 
+  <!-- Rutina en marcha: tarjeta abajo, con sus preguntas (botones grandes) y «Parar» -->
+  <section class="rt" id="rtCard" aria-live="polite" hidden>
+    <div class="rt__head">
+      <span class="rt__ic" aria-hidden="true">▸</span>
+      <div class="rt__title"><b id="rtName"></b><small id="rtStep"></small></div>
+      <button class="btn btn--danger rt__stop" type="button" id="rtStop">Parar</button>
+    </div>
+    <p class="rt__msg" id="rtMsg" hidden></p>
+    <div class="rt__q" id="rtQ" hidden>
+      <p class="rt__qtext" id="rtQText"></p>
+      <div class="rt__opts" id="rtOpts"></div>
+      <small class="rt__qtime" id="rtQTime"></small>
+    </div>
+    <button class="btn rt__ok" type="button" id="rtOk" hidden>Vale</button>
+  </section>
+
   <!-- Cómo conectar con este ordenador (píldora del panel) -->
   <div class="sheet" id="viaSheet" hidden>
     <div class="sheet__back" id="viaBack"></div>
@@ -344,7 +360,14 @@
           <button type="button" role="radio" data-v="program">Programa</button>
           <button type="button" role="radio" data-v="url">Página web</button>
           <button type="button" role="radio" data-v="file">Archivo</button>
+          <button type="button" role="radio" data-v="rutina">Rutina</button>
         </div>
+      </div>
+
+      <div class="field" id="edTargetRut" hidden>
+        <span class="field__label">Rutina</span>
+        <div class="rutlist" id="edRutList"></div>
+        <p class="form__note" id="edRutNone" hidden>Aún no hay rutinas. Se crean en el ordenador: pestaña «Accesos» › «Nueva rutina».</p>
       </div>
 
       <div class="field" id="edTargetPath">
@@ -411,5 +434,6 @@
   <script src="/shortcuts.js"></script>
   <script src="/music.js"></script>
   <script src="/screen.js"></script>
+  <script src="/rutinas.js"></script>
 </body>
 </html>
