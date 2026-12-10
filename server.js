@@ -21,6 +21,7 @@ const network = require('./lib/network');
 const tray = require('./lib/tray');
 const cloud = require('./lib/cloud');
 const remote = require('./lib/remote');
+const screenShare = require('./lib/screen');
 const { PACKAGED, APP_DIR, DATA_DIR, PC_NAME } = require('./lib/paths');
 const { version: VERSION } = require('./package.json');
 
@@ -250,6 +251,21 @@ async function handleAuthed(ws, msg, ip) {
     case 'media_appmute': media.command('appmute', !!msg.muted); return;
     case 'media_seek': media.command('seek', msg.pos); return;
 
+    // ---------- Ver la pantalla (solo ver) ----------
+    case 'screen_sub': {
+      if (ws.remote) return send(ws, { type: 'screen_error', fatal: true, message: 'Ver la pantalla por internet todavía no está disponible. Conéctate por la WiFi de casa.' });
+      if (!screenShare.allowLocal) return send(ws, { type: 'screen_error', fatal: true, message: 'En el ordenador está apagado «Permitir ver la pantalla desde el móvil».' });
+      const dev = pairing.find(ws.deviceId);
+      screenShare.add(ws, dev ? dev.name : 'Móvil', { quality: msg.quality, screen: Number(msg.screen) });
+      return;
+    }
+    case 'screen_set':
+      return screenShare.update(ws, { quality: msg.quality, screen: Number.isInteger(msg.screen) ? msg.screen : undefined, paused: typeof msg.paused === 'boolean' ? msg.paused : undefined });
+    case 'screen_ack':
+      return screenShare.ack(ws, Number(msg.seq));
+    case 'screen_unsub':
+      return screenShare.remove(ws);
+
     case 'shortcuts_get':
       return sendShortcuts(ws);
 
@@ -289,7 +305,7 @@ wss.on('connection', (ws, req) => {
 
   // Si no se identifica enseguida, se le echa
   const timer = setTimeout(() => { if (!ws.authed) ws.close(4001, 'sin autenticar'); }, 30 * 1000);
-  ws.on('close', () => { clearTimeout(timer); updateMediaActive(); pushPc(); });
+  ws.on('close', () => { clearTimeout(timer); screenShare.remove(ws, 'se ha cortado la conexión'); updateMediaActive(); pushPc(); });
   ws.on('error', () => {});
 
   send(ws, { type: 'hello', id: pairing.computerId, name: PC_NAME, nonce, mdns: MDNS ? `${MDNS}:${PORT}` : null });
@@ -372,6 +388,7 @@ function dropRemote(id) {
   clearTimeout(rc.timer);
   remoteClients.delete(id);
   rc.readyState = 3;
+  screenShare.remove(rc, 'se ha cortado la conexión');
   updateMediaActive();
   pushPc();
 }
@@ -445,6 +462,8 @@ async function pcState() {
     devices: pairing.devices.map((d) => ({ ...d, online: online.has(d.id) || away.has(d.id), remote: away.has(d.id) })),
     addressChanged,
     lastPaired,
+    screenWatching: screenShare.watching,   // nombres de los móviles que están viendo la pantalla ahora
+    screenAllowLocal: screenShare.allowLocal,
   };
 }
 
@@ -513,12 +532,15 @@ pcWss.on('connection', (ws) => {
     if (msg.type === 'new_code') freshCode();
     else if (msg.type === 'cancel_code') { pairing.cancelCode(); lastPaired = null; }
     else if (msg.type === 'dismiss_change') addressChanged = false;
+    else if (msg.type === 'screen_cut') screenShare.cutAll();
+    else if (msg.type === 'screen_allow') screenShare.setAllowLocal(msg.on === true);
     else if (msg.type === 'unlink') {
       const far = remoteClients.get(String(msg.id));
       if (far) { send(far, { type: 'auth_fail', reason: 'unpaired' }); dropRemote(far.deviceId); }
       pairing.remove(String(msg.id));
       for (const c of wss.clients) {
         if (c.deviceId === msg.id) {
+          screenShare.remove(c, 'desvinculado');
           send(c, { type: 'auth_fail', reason: 'unpaired' });
           c.authed = false;
           c.mediaSub = false;
@@ -535,6 +557,8 @@ pcWss.on('connection', (ws) => {
   send(ws, cloud.getStatus());
 });
 cloud.on('change', () => { const st = cloud.getStatus(); for (const c of pcWss.clients) send(c, st); });
+// Quién está viendo la pantalla: se dice en la ventana y en el icono de la bandeja
+screenShare.on('change', (names) => { pushPc(); tray.setWatching(names); });
 
 // ¿Ha cambiado la dirección (otra WiFi, router reiniciado...)?
 async function checkAddress() {
@@ -575,7 +599,7 @@ async function start() {
     console.log(`  Si no aparece, abre en este ordenador:  http://localhost:${PORT}/pc/`);
     console.log('\n  Para pararlo: icono de la bandeja (junto al reloj) > Salir, o Ctrl + C\n');
     if (!BACKGROUND) openWindow();
-    tray.start({ open: openWindow, quit: () => cloud.shutdown().finally(() => process.exit(0)) }, { hello: PACKAGED && !BACKGROUND });
+    tray.start({ open: openWindow, quit: () => cloud.shutdown().finally(() => process.exit(0)), cut: () => screenShare.cutAll() }, { hello: PACKAGED && !BACKGROUND });
     // Conexión desde fuera de casa: si está apagada o no hay sesión, no se conecta a nada
     cloud.start({ computerId: pairing.computerId, version: VERSION })
       .catch((err) => console.error('  ! Aviso de la conexión remota:', err && err.message));

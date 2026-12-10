@@ -208,9 +208,9 @@
         <span class="badge" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
         </span>
-        <button class="card" type="button" aria-disabled="true">
+        <button class="card card--on" type="button" id="openScreen">
           <span class="card__text"><b>Pantalla</b><small>Mira el portátil en el móvil</small></span>
-          <span class="tag">Pronto</span>
+          <svg class="card__go" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
         </button>
       </div>
     </nav>
@@ -233,6 +233,42 @@
   </main>
 
   <!-- Pantalla 4: Música -->
+  <!-- Pantalla del ordenador, casi en directo (solo ver) -->
+  <main class="screen screen--pantalla" id="screenScreen" hidden>
+    <header class="bar">
+      <button class="bar__back" id="sBack" aria-label="Volver al panel">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+      </button>
+      <h1>Pantalla</h1>
+      <span class="live live--wait" id="sLive" role="status"><span class="live__dot" aria-hidden="true"></span><span id="sLiveText">Esperando…</span></span>
+    </header>
+    <div class="s-view" id="sView">
+      <img class="s-img" id="sImg" alt="Pantalla del ordenador" draggable="false" hidden>
+      <p class="s-msg" id="sMsg">Conectando con la pantalla…</p>
+      <button class="s-exit" type="button" id="sExitFull" aria-label="Salir de pantalla completa" hidden>
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <p class="s-fps" id="sFps" aria-hidden="true"></p>
+    <div class="s-controls">
+      <button class="btn btn--main" type="button" id="sPause">Pausar</button>
+      <button class="btn" type="button" id="sFull">Pantalla completa</button>
+    </div>
+    <div class="s-group">
+      <span class="s-label" id="sQualityLabel">Calidad</span>
+      <div class="seg" id="sQuality" role="group" aria-labelledby="sQualityLabel">
+        <button class="seg__btn" type="button" data-q="ahorro">Ahorro</button>
+        <button class="seg__btn" type="button" data-q="normal">Normal</button>
+        <button class="seg__btn" type="button" data-q="alta">Alta</button>
+      </div>
+    </div>
+    <div class="s-group" id="sScreensBox" hidden>
+      <span class="s-label" id="sScreensLabel">Pantalla del ordenador</span>
+      <div class="seg" id="sScreens" role="group" aria-labelledby="sScreensLabel"></div>
+    </div>
+    <p class="s-note">Solo se ve: desde aquí no se mueve el ratón ni se pulsa nada. Dos dedos para acercar, doble toque para volver.</p>
+  </main>
+
   <main class="screen screen--music" id="screenMusic" hidden>
     <div class="m-bg" id="mBg" aria-hidden="true"></div>
     <header class="bar">
@@ -369,5 +405,6 @@
   <script src="/computers.js"></script>
   <script src="/shortcuts.js"></script>
   <script src="/music.js"></script>
+  <script src="/screen.js"></script>
 </body>
 </html>

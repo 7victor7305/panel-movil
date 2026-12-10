@@ -160,6 +160,7 @@
     const address = list[tries % list.length];
     const sock = new WebSocket(`ws://${address}/ws`);
     ws = sock;
+    sock.binaryType = 'arraybuffer'; // las imágenes de «Pantalla» llegan en binario
     giveUpTimer = setTimeout(() => sock.close(), 5000);
 
     const step = handshake(sock, c, (result, m) => {
@@ -183,6 +184,7 @@
     });
 
     sock.onmessage = (ev) => {
+      if (typeof ev.data !== 'string') { if (authed) emit('binary', ev.data); return; } // imagen de la pantalla
       let m; try { m = JSON.parse(ev.data); } catch { return; }
       if (!authed || m.type === 'auth_fail') return step(m);
       if (m.type === 'test_ok') testOk(m);

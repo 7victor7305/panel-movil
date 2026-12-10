@@ -19,6 +19,13 @@
       <div class="status" id="status" role="status"><span class="status__dot"></span><span id="statusText">Conectando…</span></div>
     </header>
 
+    <!-- Mientras un móvil ve la pantalla: siempre a la vista, con «Cortar» -->
+    <div class="watching" id="watching" role="alert" hidden>
+      <span class="watching__eye" aria-hidden="true"></span>
+      <p><b id="watchingText"></b><span>Solo ve la pantalla; no puede mover el ratón ni pulsar nada.</span></p>
+      <button class="btn btn--danger" type="button" id="watchingCut">Cortar</button>
+    </div>
+
     <div class="notice" id="notice" role="alert" hidden>
       <p><b>La dirección de este ordenador ha cambiado.</b> La app de Android lo encontrará sola. Si usas el navegador del móvil, vincúlalo otra vez.</p>
       <button class="btn" id="dismiss">Entendido</button>
@@ -84,6 +91,13 @@
         <h2 id="hDev">Móviles vinculados</h2>
         <ul class="devs" id="devs"></ul>
         <p class="devs__empty" id="empty" hidden>Todavía no hay ninguno. Pulsa «Vincular móvil» para añadir el primero.</p>
+
+        <label class="cu__switch sc-allow">
+          <input type="checkbox" id="screenAllow" role="switch">
+          <span class="cu__track" aria-hidden="true"></span>
+          <span class="cu__switchtext">Permitir ver la pantalla desde el móvil</span>
+        </label>
+        <p class="cu__foot">Por la WiFi de casa. Los móviles vinculados pueden ver (no tocar) lo que hay en tu pantalla; siempre te avisará aquí y junto al reloj, con un botón para cortar.</p>
       </section>
     </main>
 

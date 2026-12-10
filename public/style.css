@@ -504,6 +504,35 @@ input:focus-visible { outline: 3px solid var(--texto); outline-offset: 2px; }
 .acct .form__error:empty, #acctSheet .form__error:empty { min-height: 0; }
 .welcome__acct { margin-top: 1.8rem; }
 
+/* «Pantalla»: ver la del ordenador (color sol) */
+.live { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .7rem; border-radius: 999px; border: 2px solid var(--sol); font-weight: 800; font-size: .85rem; white-space: nowrap; }
+.live__dot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--coral); animation: parpadeo 1.2s infinite; }
+.live--wait, .live--pause { border-color: var(--borde); color: var(--apagado); }
+.live--wait .live__dot { background: var(--sol); }
+.live--pause .live__dot, .live--off .live__dot { background: var(--apagado); animation: none; }
+.live--off { border-color: var(--borde); color: var(--apagado); }
+.s-view {
+  position: relative; display: grid; place-items: center; overflow: hidden; touch-action: none;
+  aspect-ratio: 16 / 9; border-radius: 1.2rem; border: 2px solid var(--borde); border-left: 8px solid var(--sol); background: #000;
+  user-select: none; -webkit-user-select: none;
+}
+.s-img { width: 100%; height: 100%; object-fit: contain; transform-origin: center; will-change: transform; pointer-events: none; }
+.s-msg { position: absolute; inset: auto 1rem; margin: 0; text-align: center; color: var(--apagado); font-weight: 700; }
+.s-view.is-full { position: fixed; inset: 0; z-index: 40; aspect-ratio: auto; border: 0; border-radius: 0; }
+.s-exit { position: absolute; top: calc(.6rem + env(safe-area-inset-top)); right: .6rem; z-index: 2; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); background: rgba(10,16,48,.7); color: #fff; }
+.s-fps { margin: .4rem .2rem 0; min-height: 1.2em; text-align: right; color: var(--apagado); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.s-controls { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .4rem; }
+.s-controls .btn { margin: 0; }
+.s-group { margin-top: 1rem; }
+.s-label { display: block; margin-bottom: .45rem; color: var(--apagado); font-weight: 700; font-size: .9rem; }
+.seg { display: flex; gap: .4rem; flex-wrap: wrap; }
+.seg__btn { flex: 1; min-height: 2.9rem; padding: .4rem .7rem; border-radius: 999px; border: 2px solid var(--borde); background: var(--panel); color: var(--texto); font: inherit; font-weight: 800; }
+.seg__btn.is-on { background: var(--sol); border-color: var(--sol); color: var(--ink); }
+.s-note { margin: 1rem .2rem 0; color: var(--apagado); font-size: .88rem; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .screen--pantalla .s-view { aspect-ratio: auto; height: calc(100vh - 6.5rem); }
+}
+
 /* Píldora «por dónde va» y hoja para elegir cómo conectar */
 .top__row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .9rem; }
 .top__row .top__switch { margin: 0; }

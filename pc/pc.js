@@ -69,6 +69,12 @@
     $('name').textContent = state.name;
     $('version').textContent = state.version ? `Panel Móvil ${state.version}` : '';
     $('notice').hidden = !state.addressChanged;
+    // Quién está viendo la pantalla ahora mismo
+    const who = state.screenWatching || [];
+    $('watching').hidden = !who.length;
+    $('watchingText').textContent = who.length === 1 ? `El móvil «${who[0]}» está viendo tu pantalla`
+      : `Los móviles ${who.map((n) => `«${n}»`).join(' y ')} están viendo tu pantalla`;
+    $('screenAllow').checked = state.screenAllowLocal !== false;
     $('addr').textContent = state.address ? `Dirección en la red: ${state.address}` : '';
 
     const active = !!state.link;
@@ -166,6 +172,8 @@
     setTimeout(() => { $('copy').textContent = 'Copiar enlace'; }, 2500);
   });
   $('dismiss').addEventListener('click', () => send({ type: 'dismiss_change' }));
+  $('watchingCut').addEventListener('click', () => send({ type: 'screen_cut' }));
+  $('screenAllow').addEventListener('change', () => send({ type: 'screen_allow', on: $('screenAllow').checked }));
   // Se conecta cuando ya han cargado todos los guiones, para no perder ningún aviso
   document.addEventListener('DOMContentLoaded', connect);
 })();
