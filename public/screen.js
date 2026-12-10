@@ -2,6 +2,8 @@
 // Las imágenes llegan en binario por la misma conexión; tras dibujar cada una se confirma (screen_ack)
 // y solo entonces el ordenador manda la siguiente: si la WiFi va lenta, llegan menos, nunca se atasca.
 // Al salir de la sección, bloquear el móvil o perder la conexión, se deja de pedir y el ordenador para.
+// Por internet llegan dentro de mensajes normales (screen_frame, cifrados y firmados), "a saltos", y se corta
+// sola a los 10 minutos sin tocar el móvil (con aviso «¿Sigues mirando?» 30 s antes) para no gastar el cupo.
 (() => {
   const P = window.Panel;
   const $ = (id) => document.getElementById(id);
@@ -17,6 +19,7 @@
     active = true;
     paused = false;
     stopped = false;
+    touched = Date.now();
     resetZoom();
     render();
     subscribe();
@@ -48,14 +51,25 @@
   });
 
   // ---------- Imágenes ----------
-  P.on('binary', (buf) => {
+  P.on('binary', (buf) => { // por la WiFi: binario
     if (!active) return;
     const dv = new DataView(buf);
     const len = dv.getUint32(0, true);
     let head;
     try { head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))); } catch { return; }
     if (head.t !== 'screen') return;
-    const url = URL.createObjectURL(new Blob([new Uint8Array(buf, 4 + len)], { type: 'image/jpeg' }));
+    showFrame(head, new Uint8Array(buf, 4 + len));
+  });
+  P.on('screen_frame', (m) => { // por internet: la imagen va en base64 dentro del mensaje
+    if (!active || typeof m.data !== 'string') return;
+    const bin = atob(m.data);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    showFrame(m, bytes);
+  });
+
+  function showFrame(head, bytes) {
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
     const shown = () => {
       if (lastUrl && lastUrl !== url) URL.revokeObjectURL(lastUrl);
       lastUrl = url;
@@ -69,7 +83,7 @@
     img.onload = shown;
     img.onerror = () => P.send({ type: 'screen_ack', seq: head.seq });
     img.src = url;
-  });
+  }
 
   P.on('screen_info', (m) => {
     const box = $('sScreensBox'), list = $('sScreens');
@@ -127,6 +141,7 @@
 
   // ---------- Botones ----------
   function render() {
+    $('sNet').hidden = !P.remote; // «Por internet se ve a saltos»
     $('sPause').textContent = stopped ? 'Volver a ver' : paused ? 'Seguir' : 'Pausar';
     for (const b of document.querySelectorAll('#sQuality .seg__btn')) {
       const on = b.dataset.q === quality;
@@ -136,7 +151,7 @@
     live();
   }
   $('sPause').addEventListener('click', () => {
-    if (stopped) { stopped = false; paused = false; render(); return subscribe(); }
+    if (stopped) { stopped = false; paused = false; touched = Date.now(); $('sAsk').hidden = true; render(); return subscribe(); }
     paused = !paused;
     P.send({ type: 'screen_set', paused });
     render();
@@ -218,6 +233,29 @@
   view.addEventListener('pointerup', up);
   view.addEventListener('pointercancel', up);
   window.addEventListener('resize', () => { if (active) apply(); }); // al girar el móvil
+
+  // ---------- Por internet: cortar solo a los 10 minutos sin tocar el móvil ----------
+  const IDLE_MS = window.PANEL_SCREEN_IDLE_MS || 10 * 60 * 1000; // (las pruebas lo acortan)
+  const WARN_MS = Math.min(30 * 1000, IDLE_MS / 4);
+  let touched = Date.now();
+  const touch = () => { touched = Date.now(); if (!$('sAsk').hidden && !stopped) $('sAsk').hidden = true; };
+  ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => document.addEventListener(ev, touch, { passive: true }));
+  $('sAskGo').addEventListener('click', touch);
+  setInterval(() => {
+    if (!active || stopped || paused || !P.remote) { if (!stopped) $('sAsk').hidden = true; return; }
+    const idle = Date.now() - touched;
+    if (idle >= IDLE_MS) {
+      P.send({ type: 'screen_unsub' });
+      stopped = true;
+      $('sAsk').hidden = true;
+      message('Se ha parado tras 10 minutos sin tocar el móvil, para no gastar. Pulsa «Volver a ver».');
+      render();
+    } else if (idle >= IDLE_MS - WARN_MS) {
+      $('sAskText').textContent = `¿Sigues mirando? Se cortará en ${Math.ceil((IDLE_MS - idle) / 1000)} s para no gastar.`;
+      $('sAsk').hidden = false;
+    }
+  }, 1000);
+  P.on('conn', () => { if (active) render(); }); // al pasar de WiFi a internet (o al revés)
 
   render();
 })();

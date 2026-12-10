@@ -75,6 +75,7 @@
     $('watchingText').textContent = who.length === 1 ? `El móvil «${who[0]}» está viendo tu pantalla`
       : `Los móviles ${who.map((n) => `«${n}»`).join(' y ')} están viendo tu pantalla`;
     $('screenAllow').checked = state.screenAllowLocal !== false;
+    $('screenAllowRemote').checked = state.screenAllowRemote === true;
     $('addr').textContent = state.address ? `Dirección en la red: ${state.address}` : '';
 
     const active = !!state.link;
@@ -174,6 +175,7 @@
   $('dismiss').addEventListener('click', () => send({ type: 'dismiss_change' }));
   $('watchingCut').addEventListener('click', () => send({ type: 'screen_cut' }));
   $('screenAllow').addEventListener('change', () => send({ type: 'screen_allow', on: $('screenAllow').checked }));
+  $('screenAllowRemote').addEventListener('change', () => send({ type: 'screen_allow_remote', on: $('screenAllowRemote').checked }));
   // Se conecta cuando ya han cargado todos los guiones, para no perder ningún aviso
   document.addEventListener('DOMContentLoaded', connect);
 })();

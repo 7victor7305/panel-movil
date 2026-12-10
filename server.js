@@ -253,8 +253,8 @@ async function handleAuthed(ws, msg, ip) {
 
     // ---------- Ver la pantalla (solo ver) ----------
     case 'screen_sub': {
-      if (ws.remote) return send(ws, { type: 'screen_error', fatal: true, message: 'Ver la pantalla por internet todavía no está disponible. Conéctate por la WiFi de casa.' });
-      if (!screenShare.allowLocal) return send(ws, { type: 'screen_error', fatal: true, message: 'En el ordenador está apagado «Permitir ver la pantalla desde el móvil».' });
+      if (ws.remote && !screenShare.allowRemote) return send(ws, { type: 'screen_error', fatal: true, message: 'En el ordenador está apagado «Permitir ver la pantalla por internet» (pestaña «Móviles»).' });
+      if (!ws.remote && !screenShare.allowLocal) return send(ws, { type: 'screen_error', fatal: true, message: 'En el ordenador está apagado «Permitir ver la pantalla desde el móvil».' });
       const dev = pairing.find(ws.deviceId);
       screenShare.add(ws, dev ? dev.name : 'Móvil', { quality: msg.quality, screen: Number(msg.screen) });
       return;
@@ -464,6 +464,7 @@ async function pcState() {
     lastPaired,
     screenWatching: screenShare.watching,   // nombres de los móviles que están viendo la pantalla ahora
     screenAllowLocal: screenShare.allowLocal,
+    screenAllowRemote: screenShare.allowRemote,
   };
 }
 
@@ -534,6 +535,7 @@ pcWss.on('connection', (ws) => {
     else if (msg.type === 'dismiss_change') addressChanged = false;
     else if (msg.type === 'screen_cut') screenShare.cutAll();
     else if (msg.type === 'screen_allow') screenShare.setAllowLocal(msg.on === true);
+    else if (msg.type === 'screen_allow_remote') screenShare.setAllowRemote(msg.on === true);
     else if (msg.type === 'unlink') {
       const far = remoteClients.get(String(msg.id));
       if (far) { send(far, { type: 'auth_fail', reason: 'unpaired' }); dropRemote(far.deviceId); }
