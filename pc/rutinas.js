@@ -8,6 +8,16 @@
   const LABEL = {
     abrir: 'Abrir', esperar_programa: 'Esperar a un programa', esperar_ventana: 'Esperar a una ventana',
     preguntar: 'Preguntar en el móvil', avisar: 'Avisar en el móvil', esperar: 'Esperar', musica: 'Música',
+    pulsar_boton: 'Pulsar un botón', clic_en_ventana: 'Clic en la ventana', teclas: 'Teclas',
+  };
+  // Las mismas que lib/rutinas.js (sin letras: no se puede escribir texto; sin Supr, Alt+F4 ni tecla Windows)
+  const KEYS = {
+    enter: 'Intro', esc: 'Esc', tab: 'Tabulador', 'shift+tab': 'Mayús + Tabulador', space: 'Espacio',
+    up: 'Flecha arriba', down: 'Flecha abajo', left: 'Flecha izquierda', right: 'Flecha derecha',
+    home: 'Inicio', end: 'Fin', pageup: 'Re Pág', pagedown: 'Av Pág', f5: 'F5 (recargar)', f11: 'F11 (pantalla completa)',
+    'alt+enter': 'Alt + Intro', 'alt+tab': 'Alt + Tab', 'ctrl+tab': 'Ctrl + Tab', 'ctrl+shift+tab': 'Ctrl + Mayús + Tab',
+    play_pause: 'Música: pausar/seguir', next_track: 'Música: siguiente', prev_track: 'Música: anterior',
+    vol_up: 'Subir volumen', vol_down: 'Bajar volumen', mute: 'Silenciar',
   };
   const KINDS = { program: 'Programa', folder: 'Carpeta', url: 'Web', file: 'Archivo' };
   const NEW = {
@@ -18,7 +28,12 @@
     avisar: () => ({ type: 'avisar', text: '' }),
     esperar: () => ({ type: 'esperar', seconds: 3 }),
     musica: () => ({ type: 'musica', accion: 'volumen', nivel: 30 }),
+    pulsar_boton: () => ({ type: 'pulsar_boton', window: '', name: '', timeout: 20, siFalla: 'parar' }),
+    clic_en_ventana: () => ({ type: 'clic_en_ventana', window: '', x: 50, y: 50, timeout: 20, siFalla: 'parar' }),
+    teclas: () => ({ type: 'teclas', combo: 'enter', window: '' }),
   };
+  const fallSel = (s) => `<label>Si no sale<select data-f="siFalla"><option value="parar"${s.siFalla !== 'seguir' ? ' selected' : ''}>Parar la rutina</option><option value="seguir"${s.siFalla === 'seguir' ? ' selected' : ''}>Seguir con el siguiente paso</option></select></label>`;
+  const winField = (s) => `<label class="full">Ventana (su título contiene)<input data-f="window" type="text" maxlength="80" list="rtWinList" value="${esc(s.window)}" placeholder="Riot Client"><span class="rs__hint">Pulsa «Ventanas abiertas» para elegirla de la lista.</span></label><div class="full"><button type="button" class="btn" data-wins>Ventanas abiertas</button></div>`;
 
   const form = $('rtForm'), stepsEl = $('rtSteps');
   let list = [], templates = [], draft = null, savedJson = '', run = null, seq = 0, pickFor = null, delArmed = false;
@@ -41,7 +56,7 @@
       if (!PC.send({ ...msg, reqId })) { waiting.delete(reqId); resolve({ type: 'rutina_error', message: 'El panel está cerrado.' }); }
     });
   }
-  for (const t of ['rutina_saved', 'rutina_error', 'rutina_started', 'pc_error']) {
+  for (const t of ['rutina_saved', 'rutina_error', 'rutina_started', 'pc_error', 'rutina_ventanas', 'rutina_botones', 'rutina_foto']) {
     PC.on(t, (m) => { const fn = waiting.get(m.reqId); if (fn) { waiting.delete(m.reqId); fn(m); } });
   }
   PC.on('rutinas_full', (m) => { list = m.list || []; templates = m.templates || []; });
@@ -97,6 +112,7 @@
       steps: d.steps.map((s) => {
         const o = { ...s };
         if (o.type === 'abrir' && (o.kind !== 'program' || !o.args)) delete o.args;
+        if (o.type === 'teclas' && !o.window) delete o.window;
         return o;
       }),
     };
@@ -118,10 +134,27 @@
         ${s.kind === 'program' ? `<label class="full">Argumentos (opcional)<input data-f="args" type="text" maxlength="200" value="${esc(s.args)}" placeholder="por ejemplo --launch-product=valorant"><span class="rs__hint">Solo letras, números, espacios y - = . , : / \\ @ + # (sin comillas ni símbolos raros).</span></label>` : ''}`;
       case 'esperar_programa': return `
         <label>Nombre del programa<input data-f="name" type="text" maxlength="60" value="${esc(s.name)}" placeholder="notepad"></label>
-        <label>Tiempo máximo (s)<input data-f="timeout" type="number" min="1" max="300" value="${esc(s.timeout)}"></label>`;
+        <label>Tiempo máximo (s)<input data-f="timeout" type="number" min="1" max="300" value="${esc(s.timeout)}"></label>
+        ${fallSel(s)}`;
       case 'esperar_ventana': return `
-        <label>El título contiene<input data-f="title" type="text" maxlength="80" value="${esc(s.title)}" placeholder="Bloc de notas"></label>
-        <label>Tiempo máximo (s)<input data-f="timeout" type="number" min="1" max="300" value="${esc(s.timeout)}"></label>`;
+        <label>El título contiene<input data-f="title" type="text" maxlength="80" list="rtWinList" value="${esc(s.title)}" placeholder="Bloc de notas"></label>
+        <label>Tiempo máximo (s)<input data-f="timeout" type="number" min="1" max="300" value="${esc(s.timeout)}"></label>
+        ${fallSel(s)}<div><button type="button" class="btn" data-wins>Ventanas abiertas</button></div>`;
+      case 'pulsar_boton': return `${winField(s)}
+        <label class="full">Nombre del botón<input data-f="name" type="text" maxlength="60" value="${esc(s.name)}" placeholder="Jugar"><span class="rs__hint">Se pulsa con la accesibilidad de Windows, sin mover el ratón. Por seguridad no pulsa botones de borrar, desinstalar, cerrar o apagar.</span></label>
+        <div class="full"><button type="button" class="btn" data-btns>Ver sus botones</button><div class="rs__buttons" data-btnlist></div></div>
+        <label>Espera hasta (s)<input data-f="timeout" type="number" min="1" max="120" value="${esc(s.timeout)}"></label>
+        ${fallSel(s)}`;
+      case 'clic_en_ventana': return `${winField(s)}
+        <label>Horizontal (%)<input data-f="x" type="number" min="0" max="100" step="0.1" value="${esc(s.x)}"></label>
+        <label>Vertical (%)<input data-f="y" type="number" min="0" max="100" step="0.1" value="${esc(s.y)}"></label>
+        <div class="full"><button type="button" class="btn" data-photo>Elegir en una foto</button><span class="rs__hint"> Mueve el ratón un momento; solo hace clic si esa ventana está delante.</span></div>
+        <label>Espera hasta (s)<input data-f="timeout" type="number" min="1" max="120" value="${esc(s.timeout)}"></label>
+        ${fallSel(s)}`;
+      case 'teclas': return `
+        <label>Teclas<select data-f="combo">${Object.entries(KEYS).map(([k, t]) => `<option value="${k}"${s.combo === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label>En la ventana (opcional)<input data-f="window" type="text" maxlength="80" list="rtWinList" value="${esc(s.window)}" placeholder="la que esté delante"></label>
+        <p class="rs__hint full">Sin letras ni números: una rutina no puede escribir texto. Tampoco Supr, Alt + F4 ni la tecla Windows.</p>`;
       case 'preguntar': return `
         <label class="full">Pregunta<input data-f="text" type="text" maxlength="120" value="${esc(s.text)}" placeholder="¿Configurar los gráficos?"></label>
         ${s.options.map((o, k) => `<div class="full rs__opt">
@@ -194,6 +227,29 @@
     if (b.dataset.del !== undefined) { steps.splice(i, 1); fixJumps(); return render(); }
     if (b.dataset.oadd !== undefined) { steps[i].options.push({ label: '', go: 'seguir' }); return render(); }
     if (b.dataset.odel !== undefined) { steps[i].options.splice(Number(b.dataset.odel), 1); return render(); }
+    if (b.dataset.wins !== undefined) { // lista de ventanas abiertas (para el título)
+      ask({ type: 'rutina_ventanas' }).then((r) => {
+        $('rtWinList').innerHTML = (r.list || []).map((t) => `<option value="${esc(t)}">`).join('');
+        toast(r.list && r.list.length ? 'Escribe en el campo de la ventana y elige de la lista.' : 'No se ven ventanas abiertas.');
+        const inp = li.querySelector('input[list="rtWinList"]');
+        if (inp) { inp.focus(); inp.select(); }
+      });
+      return;
+    }
+    if (b.dataset.btns !== undefined) { // botones de esa ventana
+      const s = steps[i];
+      if (!s.window) return toast('Primero escribe el título de la ventana.', 'bad');
+      const box = li.querySelector('[data-btnlist]');
+      box.textContent = 'Buscando…';
+      ask({ type: 'rutina_botones', title: s.window }).then((r) => {
+        if (!r.ok) { box.textContent = r.error === 'nowindow' ? 'No se encuentra esa ventana: ábrela primero.' : 'No se han podido leer sus botones.'; return; }
+        if (!r.list.length) { box.textContent = 'Esa ventana no enseña botones con nombre: usa «Clic en la ventana».'; return; }
+        box.innerHTML = r.list.map((n) => `<button type="button" data-btnname="${esc(n)}">${esc(n)}</button>`).join('');
+      });
+      return;
+    }
+    if (b.dataset.btnname !== undefined) { steps[i].name = b.dataset.btnname; return render(); }
+    if (b.dataset.photo !== undefined) return openPhoto(i);
     if (b.dataset.pick !== undefined) {
       pickFor = { reqId: 'pk' + (++seq), i };
       if (!PC.send({ type: 'pick_path', reqId: pickFor.reqId, kind: steps[i].kind })) return toast('El panel está cerrado.', 'bad');
@@ -208,6 +264,39 @@
     if (m.busy) return toast('Ya hay un selector abierto.', 'bad');
     if (m.path && draft.steps[i]) { draft.steps[i].target = m.path; render(); }
   });
+  // ---------- Elegir el punto del clic sobre una foto de la ventana ----------
+  let photoFor = null, photoPt = null;
+  function openPhoto(i) {
+    const s = draft.steps[i];
+    if (!s.window) return toast('Primero escribe el título de la ventana.', 'bad');
+    toast('Haciendo una foto de la ventana…');
+    ask({ type: 'rutina_foto', title: s.window }).then((r) => {
+      $('toast').hidden = true;
+      if (!r.ok) return toast(r.error === 'nowindow' ? 'No se encuentra esa ventana: ábrela primero.' : r.error === 'blocked' ? 'Esa ventana es de un programa que las rutinas no pueden tocar.' : 'No se ha podido hacer la foto.', 'bad');
+      photoFor = i;
+      photoPt = null;
+      $('rtPhotoImg').src = 'data:image/jpeg;base64,' + r.jpeg;
+      $('rtPhotoDot').hidden = true;
+      $('rtPhotoOk').disabled = true;
+      $('rtPhoto').showModal();
+      window.focus();
+    });
+  }
+  $('rtPhotoImg').addEventListener('click', (e) => {
+    const r = e.target.getBoundingClientRect();
+    photoPt = { x: Math.round(((e.clientX - r.left) / r.width) * 1000) / 10, y: Math.round(((e.clientY - r.top) / r.height) * 1000) / 10 };
+    const dot = $('rtPhotoDot');
+    dot.style.left = (e.clientX - r.left) + 'px';
+    dot.style.top = (e.clientY - r.top) + 'px';
+    dot.hidden = false;
+    $('rtPhotoOk').disabled = false;
+  });
+  $('rtPhotoOk').addEventListener('click', () => {
+    if (photoFor !== null && photoPt && draft && draft.steps[photoFor]) { Object.assign(draft.steps[photoFor], photoPt); render(); }
+    $('rtPhoto').close();
+  });
+  $('rtPhotoCancel').addEventListener('click', () => $('rtPhoto').close());
+
   // Tras mover o quitar pasos, un salto que ya no apunta hacia delante vuelve a "seguir"
   function fixJumps() {
     draft.steps.forEach((s, i) => {

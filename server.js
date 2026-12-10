@@ -558,6 +558,10 @@ function handlePcShortcuts(ws, msg) {
     rutina_test: async () => send(ws, { type: 'rutina_started', reqId, ...(await rutinas.start(String(msg.id || ''), { label: 'la ventana del ordenador', key: 'pc', ws })) }),
     rutina_parar: () => { rutinas.stop('desde la ventana del ordenador'); },
     rutina_respuesta: () => { rutinas.answer(Number(msg.runId), msg.option, 'pc'); },
+    // Para el editor: ventanas abiertas, botones de una ventana y su foto (para elegir dónde hacer clic)
+    rutina_ventanas: async () => { const r = await rutinas.windowList(); send(ws, { type: 'rutina_ventanas', reqId, list: r.ok ? [...new Set(r.list.map((w) => w.t))].slice(0, 60) : [] }); },
+    rutina_botones: async () => { const r = await rutinas.windowButtons(msg.title); send(ws, { type: 'rutina_botones', reqId, ok: !!r.ok, list: r.list || [], error: r.error }); },
+    rutina_foto: async () => { const r = await rutinas.windowPhoto(msg.title); send(ws, { type: 'rutina_foto', reqId, ok: !!r.ok, w: r.w, h: r.h, jpeg: r.jpeg, error: r.error }); },
   });
   // Cuenta de Supabase (pestaña «Cuenta»): la contraseña solo pasa por aquí, no se guarda
   Object.assign(jobs, {

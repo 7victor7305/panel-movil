@@ -172,7 +172,11 @@
                 <option value="avisar">Avisar en el móvil</option>
                 <option value="esperar">Esperar unos segundos</option>
                 <option value="musica">Música (pausar, seguir, volumen)</option>
+                <option value="pulsar_boton">Pulsar un botón de una ventana</option>
+                <option value="clic_en_ventana">Clic en un punto de una ventana</option>
+                <option value="teclas">Pulsar teclas</option>
               </select>
+              <datalist id="rtWinList"></datalist>
               <button type="button" class="btn ac__small" id="rtAdd">Añadir</button>
             </div>
           </div>
@@ -187,6 +191,17 @@
           </div>
           <p class="ac__foot">«Probar» la ejecuta aquí, paso a paso; las preguntas salen arriba. Solo puede hacer lo de la lista de pasos: nunca borra ni cambia archivos.</p>
         </form>
+
+        <!-- Elegir dónde hacer clic: foto de la ventana -->
+        <dialog class="rt-photo" id="rtPhoto" aria-labelledby="rtPhotoTitle">
+          <h2 id="rtPhotoTitle">Haz clic donde quieras que pulse la rutina</h2>
+          <p class="pc__lead" id="rtPhotoMsg">Así está ahora la ventana. El punto se guarda en %, así vale aunque la ventana cambie de tamaño.</p>
+          <div class="rt-photo__box"><img id="rtPhotoImg" alt="Foto de la ventana elegida"><span class="rt-photo__dot" id="rtPhotoDot" hidden></span></div>
+          <div class="ac__actions">
+            <button type="button" class="btn btn--main" id="rtPhotoOk" disabled>Usar este punto</button>
+            <button type="button" class="btn" id="rtPhotoCancel">Cancelar</button>
+          </div>
+        </dialog>
 
         <form id="acForm" autocomplete="off" novalidate hidden>
           <h2 id="acTitle">Nuevo acceso</h2>
