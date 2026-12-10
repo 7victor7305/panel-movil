@@ -443,10 +443,35 @@
     } catch (err) { return friendly(err); }
   }
 
+  // Para la hoja de conexión: ¿hay sesión?, ¿el ordenador está en la cuenta?, ¿está en línea ahora?
+  async function reach(id) {
+    if (!ENABLED) return { signedIn: false };
+    try {
+      const c = await getClient();
+      if (!email) {
+        const { data } = await c.auth.getSession();
+        email = data.session && data.session.user ? data.session.user.email : null;
+      }
+      if (!email) return { signedIn: false };
+      const { data, error } = await c.from('computers').select('id').eq('id', id);
+      if (error) throw error;
+      if (!data.length) return { signedIn: true, inAccount: false };
+      await c.realtime.setAuth();
+      await removing.get(id);
+      const entry = channelFor(id);
+      entry.users.add('reach');
+      const ok = await Promise.race([joined(entry), new Promise((r) => setTimeout(() => r(false), 6000))]);
+      for (let i = 0; ok && !online.get(id) && i < 15; i++) await new Promise((r) => setTimeout(r, 200)); // la lista de presentes llega justo después
+      const on = !!online.get(id);
+      release(id, 'reach');
+      return { signedIn: true, inAccount: true, online: on };
+    } catch { return { error: true }; } // sin internet
+  }
+
   P.cloud = {
     enabled: ENABLED,
     get email() { return email; },
-    signIn, signOut, signOutAll: () => signOut(true), check, refresh, open, forgot, reset, changePassword, deleteAccount, removeFromAccount,
+    signIn, signOut, signOutAll: () => signOut(true), check, refresh, open, reach, forgot, reset, changePassword, deleteAccount, removeFromAccount,
     get kicked() { return kicked; }, // para decir «se ha cerrado la sesión» en vez de nada
     // ¿Se puede intentar por internet? (hay sesión; si el ordenador no está, el intento falla solo)
     canReach() { return ENABLED && !!(email || hasStoredSession()); },

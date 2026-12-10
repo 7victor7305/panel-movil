@@ -112,6 +112,27 @@
 .cu__state--offline .cu__dot, .cu__state--taken .cu__dot, .cu__state--error .cu__dot { background: var(--coral); }
 .cu__detail { margin: 0 0 .8rem; color: var(--apagado); font-size: .92rem; }
 .cu__detail:empty { display: none; }
+.cu__wifi { display: flex; gap: .7rem; align-items: flex-start; margin: 0 0 1.2rem; padding: .8rem 1rem; border-radius: 1.2rem; background: var(--noche); border: 2px solid var(--borde); color: var(--apagado); }
+.cu__wifi b { color: var(--texto); }
+.cu__tick { flex: none; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--menta); color: var(--ink); font-weight: 900; }
+.cu__h3 { margin: 0 0 .8rem; font-size: 1.1rem; font-weight: 850; }
+/* Los tres pasos, como paradas de una línea */
+.cu__road { list-style: none; margin: 0 0 .4rem; padding: 0; counter-reset: paso; }
+.cu__road li { position: relative; display: flex; align-items: center; gap: .8rem; padding: .35rem 0; color: var(--apagado); font-weight: 700; counter-increment: paso; }
+.cu__road li::before {
+  content: counter(paso); flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
+  border: 3px solid var(--borde); background: var(--noche); color: var(--apagado); font-weight: 900; z-index: 1;
+}
+.cu__road li + li::after { content: ''; position: absolute; left: calc(1rem - 2px); top: -.55rem; width: 4px; height: 1.3rem; background: var(--borde); }
+.cu__road li.is-now { color: var(--texto); }
+.cu__road li.is-now::before { border-color: var(--sol); color: var(--texto); }
+.cu__road li.is-done { color: var(--texto); }
+.cu__road li.is-done::before { content: '✓'; border-color: var(--menta); background: var(--menta); color: var(--ink); }
+.cu__road li.is-done + li::after { background: var(--menta); }
+.cu__go { margin-top: .6rem; }
+.cu__hint { margin: .6rem 0 0; color: var(--sol); font-weight: 700; }
+.cu__hint:empty { display: none; }
+.cu__stop { width: 100%; margin: .8rem 0 0; min-height: 3rem; cursor: pointer; }
 .cu__link { display: inline-block; margin: .8rem 0 0; padding: .2rem 0; border: 0; background: none; color: var(--cielo); font: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 .cu__link:hover { color: var(--texto); }
 .cu__link--danger { color: #ff8a7e; }

@@ -88,6 +88,28 @@
     </section>
   </main>
 
+  <!-- Cómo conectar con este ordenador (píldora del panel) -->
+  <div class="sheet" id="viaSheet" hidden>
+    <div class="sheet__back" id="viaBack"></div>
+    <div class="sheet__panel via-sheet" role="dialog" aria-modal="true" aria-labelledby="viaTitle">
+      <h2 id="viaTitle">Conexión</h2>
+      <p class="via-sheet__now" id="viaNow"></p>
+      <div class="via-opts" id="viaOpts" role="radiogroup" aria-label="Cómo conectar">
+        <button type="button" class="via-opt" data-via="auto" role="radio"><b>Automático <span class="via-opt__tag">recomendado</span></b><small>WiFi de casa primero; si no, por internet. Vuelve sola a la WiFi al llegar a casa.</small></button>
+        <button type="button" class="via-opt" data-via="local" role="radio"><b>Solo WiFi de casa</b><small>Nunca usa internet ni tu cuenta.</small></button>
+        <button type="button" class="via-opt" data-via="remote" role="radio"><b>Solo por internet</b><small>Aunque estés en casa. Útil para probar con los datos del móvil.</small></button>
+      </div>
+      <p class="via-web" id="viaWeb" hidden>En el navegador solo se conecta por la <b>WiFi de casa</b>. Para usarlo desde fuera de casa, instala la app de Android.</p>
+      <div class="via-need" id="viaNeed" hidden>
+        <b id="viaNeedTitle"></b>
+        <p id="viaNeedText"></p>
+        <button type="button" class="btn btn--main" id="viaNeedGo"></button>
+      </div>
+      <button type="button" class="bigbtn via-sheet__go" id="viaGo">Conectar</button>
+      <button type="button" class="btn acct__cancel" id="viaClose">Cerrar</button>
+    </div>
+  </div>
+
   <!-- Iniciar sesión o crear cuenta (solo en la app) -->
   <div class="sheet" id="acctSheet" hidden>
     <div class="sheet__back" id="acctBack"></div>
@@ -138,13 +160,20 @@
     <header class="top">
       <p class="top__sub">Tu ordenador</p>
       <h1 id="hostName">Portátil</h1>
-      <button class="top__switch" type="button" id="openComputers">Mis ordenadores</button>
+      <div class="top__row">
+        <button class="via via--connecting" type="button" id="viaPill" aria-haspopup="dialog">
+          <span class="via__ic" id="viaIc"></span><span id="viaText">Conectando…</span>
+          <svg class="via__chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <button class="top__switch" type="button" id="openComputers">Mis ordenadores</button>
+      </div>
     </header>
 
     <section class="trouble" id="trouble" role="alert" hidden>
       <b id="troubleTitle"></b>
       <p id="troubleText"></p>
-      <button class="btn btn--main" type="button" data-scan>Escanear el código</button>
+      <button class="btn btn--main" type="button" id="troubleVia">Conectar</button>
+      <button class="btn" type="button" data-scan id="troubleScan">Escanear el código</button>
       <button class="btn" type="button" id="troubleList">Mis ordenadores</button>
     </section>
 
@@ -336,6 +365,7 @@
   <script src="/app.js"></script>
   <script src="/cloud-config.js"></script>
   <script src="/cloud.js"></script>
+  <script src="/via.js"></script>
   <script src="/computers.js"></script>
   <script src="/shortcuts.js"></script>
   <script src="/music.js"></script>

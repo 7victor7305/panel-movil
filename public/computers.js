@@ -229,6 +229,14 @@
     $('acctPwOpen').addEventListener('click', () => { $('acctOk').textContent = ''; fromWelcome = false; openSheet('password'); });
     $('acctForgot').addEventListener('click', () => { setMode('forgot'); $('acctEmail').focus(); });
     $('welcomeSee').addEventListener('click', seeAccount);
+    P.openLogin = () => { // desde la hoja de conexión: Mis ordenadores con la hoja de la cuenta abierta
+      renaming = armed = null;
+      P.show('computers');
+      P.openLayer(() => P.show(P.currentId ? 'panel' : 'welcome'));
+      render();
+      fromWelcome = false;
+      openSheet('login');
+    };
     $('acctBack').addEventListener('click', () => P.closeLayer());
     $('acctCancel').addEventListener('click', () => {
       if (mode === 'code') return setMode('forgot');

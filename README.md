@@ -66,7 +66,7 @@ Con la app de Android también puedes usar tu ordenador **con los datos del móv
 - El ordenador encendido, con Panel Móvil abierto.
 
 **Cómo se activa**
-1. En la ventana del ordenador, pestaña **«Cuenta»**: crea tu cuenta (o inicia sesión) y enciende **«Permitir usar el panel fuera de casa»**.
+1. En la ventana del ordenador, pestaña **«Cuenta»**: pulsa **«Conectar por internet»**: te pide entrar en tu cuenta (o crearla) y se conecta solo. Para dejar de usarlo, **«Desconectar de internet»**.
 2. En la app: **Mis ordenadores › Fuera de casa › Iniciar sesión** con el mismo correo.
 3. Listo. Sin WiFi de casa, la app se conecta sola por internet («Conectado por internet»); al volver a casa, vuelve sola a la WiFi.
 

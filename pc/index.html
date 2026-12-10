@@ -245,16 +245,21 @@
       </section>
 
       <section class="pc__card cu__card cu__card--remote" aria-labelledby="hRemote">
-        <h2 id="hRemote">Fuera de casa</h2>
-        <label class="cu__switch">
-          <input type="checkbox" id="cuToggle" role="switch">
-          <span class="cu__track" aria-hidden="true"></span>
-          <span class="cu__switchtext">Permitir usar el panel fuera de casa</span>
-        </label>
-        <p class="cu__state" id="cuState" role="status"><span class="cu__dot"></span><span id="cuStateText">Apagado</span></p>
+        <h2 id="hRemote">Conexión</h2>
+        <p class="cu__wifi"><span class="cu__tick" aria-hidden="true">✓</span><span><b>Por WiFi:</b> siempre activo en tu red de casa. No hace falta nada.</span></p>
+
+        <h3 class="cu__h3">Por internet (fuera de casa)</h3>
+        <ol class="cu__road" id="cuRoad" aria-label="Pasos para conectar por internet">
+          <li id="cuStep1">Entrar en tu cuenta</li>
+          <li id="cuStep2">Conectar este ordenador a internet</li>
+          <li id="cuStep3">En línea</li>
+        </ol>
+        <p class="cu__state" id="cuState" role="status"><span class="cu__dot"></span><span id="cuStateText">Desconectado</span></p>
         <p class="cu__detail" id="cuDetail"></p>
+        <button type="button" class="bigbtn cu__go" id="cuGo">Conectar por internet</button>
+        <p class="cu__hint" id="cuHint" role="status"></p>
+        <button type="button" class="btn cu__stop" id="cuStop" hidden>Desconectar de internet</button>
         <ol class="steps">
-          <li>Inicia sesión aquí y enciende el interruptor.</li>
           <li>En la app del móvil, entra en <b>Mis ordenadores › Fuera de casa</b> con el mismo correo.</li>
           <li>Los móviles tienen que estar <b>vinculados con el QR</b> en casa antes.</li>
         </ol>

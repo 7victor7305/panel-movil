@@ -503,6 +503,42 @@ input:focus-visible { outline: 3px solid var(--texto); outline-offset: 2px; }
 .acct__cancel { width: 100%; margin-top: .6rem; border-color: transparent; color: var(--apagado); }
 .acct .form__error:empty, #acctSheet .form__error:empty { min-height: 0; }
 .welcome__acct { margin-top: 1.8rem; }
+
+/* Píldora «por dónde va» y hoja para elegir cómo conectar */
+.top__row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .9rem; }
+.top__row .top__switch { margin: 0; }
+.via {
+  display: inline-flex; align-items: center; gap: .45rem; min-height: 3rem; padding: .45rem .9rem .45rem .75rem;
+  border-radius: 999px; border: 2px solid var(--borde); background: var(--panel); color: var(--texto);
+  font: inherit; font-weight: 800; font-size: .98rem; cursor: pointer;
+}
+.via__ic { display: inline-flex; }
+.via__chev { opacity: .7; }
+.via--wifi, .via--internet { border-color: var(--menta); }
+.via--wifi .via__ic, .via--internet .via__ic { color: var(--menta); }
+.via--connecting .via__ic { color: var(--sol); animation: parpadeo 1.2s infinite; }
+.via--off { border-color: var(--coral); }
+.via--off .via__ic { color: var(--coral); }
+.via-sheet__now { display: flex; align-items: center; gap: .5rem; margin: -.4rem 0 1rem; font-weight: 800; }
+.via-sheet__now.via--wifi svg, .via-sheet__now.via--internet svg { color: var(--menta); }
+.via-sheet__now.via--connecting svg { color: var(--sol); }
+.via-sheet__now.via--off svg { color: var(--coral); }
+.via-opts { display: grid; gap: .55rem; }
+.via-opt {
+  display: grid; gap: .2rem; text-align: left; padding: .85rem 1rem; border-radius: 1.2rem;
+  border: 2px solid var(--borde); background: var(--noche); color: var(--texto); font: inherit; cursor: pointer;
+}
+.via-opt b { font-size: 1.08rem; }
+.via-opt small { color: var(--apagado); font-size: .92rem; }
+.via-opt.is-on { border-color: var(--cielo); border-left-width: 8px; padding-left: calc(1rem - 6px); }
+.via-opt__tag { margin-left: .3rem; padding: .1rem .5rem; border-radius: 999px; background: var(--cielo); color: var(--ink); font-size: .75rem; vertical-align: middle; }
+.via-web { margin: 0; padding: .9rem 1rem; border-radius: 1.2rem; background: var(--noche); border: 2px solid var(--borde); color: var(--apagado); }
+.via-web b { color: var(--texto); }
+.via-need { display: grid; gap: .5rem; margin-top: 1rem; padding: .9rem 1rem; border-radius: 1.2rem; border: 2px solid var(--sol); background: var(--noche); }
+.via-need b { font-size: 1.05rem; }
+.via-need p { margin: 0; color: var(--apagado); }
+.via-need .btn { margin: .2rem 0 0; }
+.via-sheet__go { margin-top: 1.1rem; }
 .acct__link { display: block; margin: .9rem auto 0; padding: .4rem .2rem; border: 0; background: none; color: var(--cielo); font: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: .2em; }
 .acct__link--danger { color: #ff8a7e; }
 .acct__link.armed { color: var(--ink); background: var(--coral); border-radius: 999px; padding: .5rem 1rem; text-decoration: none; }

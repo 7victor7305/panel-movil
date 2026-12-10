@@ -13,7 +13,8 @@
   let farWhy = null; // por qué falló lo último por internet (para explicarlo en pantalla)
 
   // ---------- Mis ordenadores (guardados en el móvil) ----------
-  // { id, name, address, mdns, deviceId, secret, revoked, lastVia: 'local' | 'remote' }
+  // { id, name, address, mdns, deviceId, secret, revoked, lastVia: 'local' | 'remote', via: 'auto' | 'local' | 'remote' }
+  // via = por dónde quiere conectarse la persona (se elige en la píldora del panel). Sin app, solo hay WiFi.
   let computers = [], currentId = null;
   try {
     const saved = JSON.parse(localStorage.getItem('computers')) || {};
@@ -36,10 +37,14 @@
     window.scrollTo(0, 0);
     emit('screen', which);
   }
+  let statusKind = '';
   function setStatus(kind, text) {
+    statusKind = kind;
     statusEl.className = 'status ' + kind;
     statusText.textContent = text;
+    emit('conn', {}); // la píldora del panel (via.js) se pinta con esto
   }
+  const viaOf = (c) => (!NATIVE || !c ? 'local' : c.via === 'local' || c.via === 'remote' ? c.via : 'auto');
 
   // Pequeña "puerta" para que otras partes de la app (accesos rápidos, música...) hablen con el ordenador.
   const listeners = {};
@@ -64,6 +69,19 @@
     get currentId() { return currentId; },
     get connected() { return authed; },
     get remote() { return authed && !!far; }, // conectado por internet, no por la WiFi
+    // Por dónde va ahora: 'wifi' | 'internet' | 'connecting' | 'off'
+    get link() { return authed ? (far ? 'internet' : 'wifi') : statusKind === 'off' ? 'off' : 'connecting'; },
+    get via() { return viaOf(current()); },
+    get farWhy() { return farWhy; },
+    // Elegir por dónde (se guarda en ese ordenador) y probar ya
+    setVia(v) {
+      const c = current();
+      if (!c || !NATIVE || !['auto', 'local', 'remote'].includes(v)) return;
+      c.via = v;
+      store();
+      reconnect();
+    },
+    reconnect,
     native: NATIVE,
     select, rename, forget, pairFromUrl,
     emitCloud() { emit('cloud', {}); }, // la cuenta o el "en línea" han cambiado (cloud.js)
@@ -116,6 +134,15 @@
     setStatus('', 'Conectando…');
 
     const list = candidates(c);
+    // «Solo por internet»: ni se prueba la WiFi
+    if (viaOf(c) === 'remote') {
+      const cl = window.Panel.cloud;
+      if (cl && cl.canReach()) return goRemote(c, list);
+      farWhy = 'no_account';
+      lastFarFail = Date.now();
+      setStatus('off', 'Sin conexión');
+      return showTrouble(c, 'lost');
+    }
     // La última vez fue por internet: primero se mira deprisa si ya está en casa; si no, directo por internet
     if (NATIVE && c.lastVia === 'remote' && tries === 0 && canRemote()) {
       const mine = probe = {};
@@ -176,6 +203,11 @@
   }
 
   function afterFail(c, list) {
+    if (viaOf(c) === 'remote') { // solo por internet: se avisa ya y se reintenta con calma
+      showTrouble(c, 'lost');
+      reconnectTimer = setTimeout(connect, Math.min(2000 * 2 ** retry++, 15000));
+      return;
+    }
     // En la app: si no está en ninguna dirección conocida, se busca por la WiFi (como mucho una vez por minuto)
     if (NATIVE && tries >= list.length && Date.now() - lastSearch > 60 * 1000) return searchFor(c, list);
     if (tries >= Math.max(3, list.length * 2)) showTrouble(c, 'lost');
@@ -184,9 +216,20 @@
 
   // ---------- Desde fuera de casa: por internet (solo en la app, con la cuenta iniciada) ----------
   // Las órdenes y respuestas son las mismas que por la WiFi; public/cloud.js las cifra, firma y lleva.
-  function canRemote() {
+  function canRemote() { // solo en Automático (en «Solo por internet» se va directo, en «Solo WiFi» nunca)
     const cl = window.Panel.cloud;
-    return !!(cl && cl.canReach() && Date.now() - lastFarFail > 20 * 1000);
+    return !!(cl && cl.canReach() && viaOf(current()) === 'auto' && Date.now() - lastFarFail > 20 * 1000);
+  }
+
+  // «Conectar» / «Reconectar»: probar ya, olvidando esperas y fallos anteriores
+  function reconnect() {
+    if (!current() || pairing) return;
+    retry = 0;
+    tries = 0;
+    lastFarFail = 0;
+    farWhy = null;
+    $('trouble').hidden = true;
+    connect();
   }
 
   function goRemote(c, list) {
@@ -208,7 +251,7 @@
           $('trouble').hidden = true;
           emit('ready', m);
           clearInterval(homeTimer);
-          homeTimer = setInterval(() => backHome(c), 20 * 1000);
+          if (viaOf(c) === 'auto') homeTimer = setInterval(() => backHome(c), 20 * 1000); // solo Automático vuelve sola a la WiFi
           return;
         }
         if (m.type === 'auth_fail') { // lo han desvinculado desde el ordenador
@@ -337,8 +380,9 @@
   // Lo que se le dice a la persona según por qué no llega (nunca un error técnico)
   const FAR_TEXT = {
     offline: ['Sin internet', 'Este móvil no tiene internet y no encuentra «%» por la WiFi. Conéctate a una WiFi o activa los datos.'],
-    timeout: ['No contesta', 'No contesta ni por la WiFi ni por internet. Comprueba que está encendido, con Panel Móvil abierto y con «Permitir usar el panel fuera de casa» encendido en su pestaña «Cuenta».'],
-    denied: ['No está en tu cuenta', '«%» no está en la cuenta con la que has entrado. En el ordenador, pestaña «Cuenta», entra con el mismo correo y enciende «Permitir usar el panel fuera de casa».'],
+    timeout: ['No contesta', 'No contesta ni por la WiFi ni por internet. Comprueba que está encendido, con Panel Móvil abierto y conectado por internet (en su pestaña «Cuenta», «Conectar por internet»).'],
+    denied: ['No está en tu cuenta', '«%» no está en la cuenta con la que has entrado. En el ordenador, pestaña «Cuenta», pulsa «Conectar por internet» con el mismo correo.'],
+    no_account: ['Falta iniciar sesión', 'Para usarlo por internet, inicia sesión con tu cuenta (toca «Conectar»), o elige «Automático» o «Solo WiFi de casa».'],
     signed_out: ['Se cerró la sesión', 'Se cerró la sesión desde otro dispositivo (o ha caducado). Para usarlo fuera de casa, vuelve a entrar en Mis ordenadores › Fuera de casa.'],
     fail: ['No llego por internet', 'El servicio de cuentas no responde ahora mismo (si lleva días sin usarse, puede estar en pausa). Inténtalo más tarde, o en casa por la WiFi.'],
     channel: ['No llego por internet', 'La conexión por internet falla ahora mismo. Lo sigo intentando.'],
@@ -346,6 +390,8 @@
 
   function showTrouble(c, why) {
     if (why === 'revoked') setStatus('off', 'Desvinculado');
+    $('troubleVia').hidden = why === 'revoked'; // «Conectar» (elegir por dónde) solo si no hay que volver a vincular
+    $('troubleScan').classList.toggle('btn--main', why === 'revoked');
     const cl = window.Panel.cloud;
     const info = why !== 'lost' || !NATIVE ? null
       : cl && cl.kicked ? FAR_TEXT.signed_out
@@ -359,8 +405,8 @@
     $('troubleTitle').textContent = why === 'revoked' ? 'Hay que volver a vincular' : `No encuentro «${c.name}»`;
     $('troubleText').textContent = why === 'revoked'
       ? `«${c.name}» ha desvinculado este móvil. En el ordenador, pulsa «Vincular móvil» y escanea el código otra vez.`
-      : NATIVE && window.Panel.cloud && window.Panel.cloud.canReach()
-        ? 'Comprueba que está encendido y con Panel Móvil abierto. Fuera de casa, además, con «Permitir usar el panel fuera de casa» encendido. Lo sigo buscando.'
+      : NATIVE && viaOf(c) !== 'local' && window.Panel.cloud && window.Panel.cloud.canReach()
+        ? 'Comprueba que está encendido y con Panel Móvil abierto. Fuera de casa, además, conectado por internet (pestaña «Cuenta» del ordenador). Lo sigo buscando.'
         : NATIVE
         ? 'Comprueba que está encendido, con Panel Móvil abierto y en la misma WiFi que este móvil. Lo sigo buscando.'
         : 'Comprueba que está encendido, con el panel abierto y en la misma WiFi. Si su dirección ha cambiado, vincúlalo otra vez.';
