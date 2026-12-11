@@ -138,6 +138,7 @@ h1, h2, h3 { margin: 0; font-stretch: 118%; font-weight: 850; line-height: 1.02;
 .stop--cielo { --c: var(--cielo); }
 .stop--sol { --c: var(--sol); }
 .stop--menta { --c: var(--menta); }
+.stop--lila { --c: #b48cff; }
 .stop__num {
   position: absolute; left: -3.6rem; top: -.2rem; width: 2.9rem; height: 2.9rem; border-radius: 50%;
   display: grid; place-items: center; background: var(--c); color: var(--ink);

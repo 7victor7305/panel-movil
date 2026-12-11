@@ -15,7 +15,9 @@ Web: **https://7victor7305.github.io/panel-movil/** · Todas las versiones: [Rel
 - **Varios ordenadores** en el mismo móvil («Mis ordenadores»).
 - **Si el ordenador cambia de dirección** en la WiFi, la app lo vuelve a encontrar sola.
 - **En casa, sin cuentas ni internet**: el móvil habla directamente con el ordenador dentro de tu red.
-- **Fuera de casa, si quieres**: con la app de Android y una cuenta gratuita, también con datos móviles (ver abajo).
+- **Fuera de casa, si quieres**: con la app de Android y una cuenta gratuita, también con datos móviles (ver abajo). En el panel, una píldora dice siempre por dónde va (WiFi o internet) y deja elegir: Automático, Solo WiFi o Solo internet.
+- **Pantalla**: ver en el móvil, casi en directo, la pantalla del ordenador (solo ver). Zoom con dos dedos, pausa, calidad y elegir pantalla. Mientras alguien mira, el ordenador lo dice con un botón «Cortar».
+- **Rutinas**: botones que hacen varios pasos seguidos (por ejemplo, abrir un juego y pulsar «Jugar») y te preguntan en el móvil cuando hace falta. Se crean en la ventana del ordenador; también pueden proponerse solas al abrir un programa (siempre con tu «Sí»).
 
 ## Instalar
 
@@ -66,7 +68,7 @@ Con la app de Android también puedes usar tu ordenador **con los datos del móv
 - El ordenador encendido, con Panel Móvil abierto.
 
 **Cómo se activa**
-1. En la ventana del ordenador, pestaña **«Cuenta»**: crea tu cuenta (o inicia sesión) y enciende **«Permitir usar el panel fuera de casa»**.
+1. En la ventana del ordenador, pestaña **«Cuenta»**: pulsa **«Conectar por internet»**: te pide entrar en tu cuenta (o crearla) y se conecta solo. Para dejar de usarlo, **«Desconectar de internet»**.
 2. En la app: **Mis ordenadores › Fuera de casa › Iniciar sesión** con el mismo correo.
 3. Listo. Sin WiFi de casa, la app se conecta sola por internet («Conectado por internet»); al volver a casa, vuelve sola a la WiFi.
 
@@ -81,6 +83,22 @@ Desde la cuenta también puedes **cambiar la contraseña**, recuperarla con **«
 - Por cada ordenador: un identificador, su **nombre** y la **última conexión**.
 
 Nada más. Las órdenes y respuestas (accesos, música, carpetas) **solo pasan** por allí, cifradas, y no se guardan. En el ordenador, la contraseña no se guarda: solo la sesión, cifrada por Windows.
+
+## Ver la pantalla
+
+En la app, toca **Pantalla**. Por la WiFi se ve casi en directo; por internet, a saltos (una imagen cada 1-2 segundos) y solo si en el ordenador enciendes **«Permitir ver la pantalla por internet»** (pestaña «Móviles», apagado de serie). Por internet se corta sola a los 10 minutos sin tocar el móvil.
+
+Solo se captura la pantalla mientras algún móvil está en esa sección; al salir, bloquear el móvil o cortarse la conexión, se para al momento. Mientras alguien mira, la ventana del ordenador y el icono junto al reloj lo dicen, con un botón **«Cortar»**.
+
+## Rutinas
+
+En la ventana del ordenador, pestaña **«Accesos» › «Nueva rutina»**: un nombre, un icono y una lista de pasos (hasta 20). Hay plantillas («Valorant», «Modo estudio») que se copian y se pueden cambiar, y un botón **«Probar»**. En el móvil salen en la cuadrícula con la marca «▸ N pasos»; al tocarlas, una tarjeta abajo enseña el paso que va, sus preguntas con botones grandes y **«Parar»**.
+
+**Pasos que existen** (y ninguno más): abrir un programa (con argumentos fijos opcionales), carpeta, web o archivo; esperar a una ventana o a un programa; preguntar o avisar en el móvil; esperar unos segundos; música (pausar, seguir, volumen); pulsar un botón de una ventana por su nombre; clic en un punto de una ventana; y unas teclas de una lista cerrada (sin letras: no se puede escribir texto).
+
+**Lo que nunca hacen**: escribir órdenes de consola o scripts, borrar, mover o cambiar archivos, tocar el registro, cerrar programas, descargar cosas ni saltarse avisos de seguridad de Windows. Si un programa pide permiso de administrador, el móvil te avisa para que lo aceptes en el ordenador. Las rutinas solo se crean en el ordenador: el móvil las lanza, contesta y puede pararlas.
+
+**Proponérmela al abrir un programa**: en el editor puedes elegir un programa; cuando arranque, los móviles conectados preguntan «Se ha abierto … ¿Quieres que haga la rutina?» (Sí / Ahora no / No volver a preguntar hoy). Nunca se ejecuta sola.
 
 ## Seguridad
 

@@ -7,7 +7,7 @@
   const waiting = new Map(); // reqId → función que recibe la respuesta
 
   const LABEL = {
-    off: 'Apagado',
+    off: 'Desconectado de internet',
     signed_out: 'Falta iniciar sesión',
     connecting: 'Conectando…',
     online: 'En línea por internet',
@@ -39,15 +39,26 @@
     $('cuForm').hidden = signedIn;
     $('cuIn').hidden = !signedIn;
     $('cuWho').textContent = st.email || '';
-    $('cuToggle').checked = st.enabled;
-    $('cuToggle').disabled = busy;
+    // Los tres pasos: cuenta → conectar → en línea
+    const on = st.enabled && signedIn;
+    const steps = [signedIn, on, on && st.status === 'online'];
+    const now = steps.indexOf(false);
+    ['cuStep1', 'cuStep2', 'cuStep3'].forEach((id, i) => {
+      $(id).className = steps[i] ? 'is-done' : i === now ? 'is-now' : '';
+    });
+    $('cuStep3').textContent = steps[2] ? 'En línea ✓' : 'En línea';
     const kind = !st.enabled ? 'off' : st.status;
     $('cuState').className = 'cu__state cu__state--' + kind;
-    $('cuStateText').textContent = st.enabled && !signedIn ? 'Inicia sesión para empezar' : (LABEL[kind] || kind);
-    $('cuDetail').textContent = st.enabled ? st.detail || '' : 'Mientras esté apagado, este ordenador no se conecta a internet para nada de esto.';
+    $('cuStateText').textContent = st.enabled && !signedIn ? 'Falta entrar en tu cuenta' : (LABEL[kind] || kind);
+    $('cuDetail').textContent = st.enabled ? st.detail || '' : 'Mientras esté desconectado, este ordenador no usa internet para nada de esto.';
+    $('cuGo').hidden = on;
+    $('cuStop').hidden = !st.enabled;
+    $('cuGo').disabled = $('cuStop').disabled = busy;
+    if (on) $('cuHint').textContent = '';
+    if (pendingGo && signedIn && !st.enabled && !busy) { pendingGo = false; setOnline(true); } // acaba de entrar: paso 2 solo
     if (signedIn) $('cuForgot').hidden = true;
     else if (!$('cuForgot').hidden) $('cuForm').hidden = true; // se está recuperando la contraseña
-    for (const id of ['cuLogin', 'cuSignup', 'cuLogout', 'cuEmail', 'cuPass', 'cuFGo', 'cuPwGo', 'cuDelete']) $(id).disabled = busy;
+    for (const id of ['cuLogin', 'cuSignup', 'cuLogout', 'cuLogoutAll', 'cuEmail', 'cuPass', 'cuFGo', 'cuPwGo', 'cuDelete']) $(id).disabled = busy;
   }
 
   async function account(type) {
@@ -60,7 +71,8 @@
     if (r.ok) $('cuPass').value = '';
     else $('cuError').textContent = r.message || 'No se ha podido.';
     render();
-    if (r.ok && type === 'cloud_logout' && r.message) $('cuDetail').textContent = r.message;
+    if (r.ok && (type === 'cloud_logout' || type === 'cloud_logout_all') && r.message) $('cuDetail').textContent = r.message;
+    else if (r.ok && type === 'cloud_logout_all') $('cuDetail').textContent = 'Sesión cerrada en todos tus dispositivos. Cada uno tendrá que volver a entrar.';
   }
 
   $('cuForm').addEventListener('submit', (e) => { e.preventDefault(); account('cloud_login'); });
@@ -84,6 +96,26 @@
     $('cuLogout').classList.remove('armed');
     $('cuLogout').textContent = 'Cerrar sesión';
   }
+
+  // ---------- Cerrar sesión en todos mis dispositivos (dos clics) ----------
+  let allArmed = false, allTimer = null;
+  function allDisarm() {
+    allArmed = false;
+    clearTimeout(allTimer);
+    $('cuLogoutAll').classList.remove('armed');
+    $('cuLogoutAll').textContent = 'Cerrar sesión en todos mis dispositivos';
+  }
+  $('cuLogoutAll').addEventListener('click', () => {
+    if (!allArmed) {
+      allArmed = true;
+      $('cuLogoutAll').classList.add('armed');
+      $('cuLogoutAll').textContent = '¿Cerrar en todos? Pulsa otra vez';
+      allTimer = setTimeout(allDisarm, 5000);
+      return;
+    }
+    allDisarm();
+    account('cloud_logout_all');
+  });
 
   // ---------- He olvidado mi contraseña ----------
   let step = 1;
@@ -146,7 +178,7 @@
     if (r.ok) {
       $('cuPwOld').value = $('cuPwNew').value = '';
       $('cuPwForm').hidden = true;
-      $('cuOk').textContent = 'Contraseña cambiada. Úsala también en el móvil.';
+      $('cuOk').textContent = r.message || 'Contraseña cambiada.';
     }
     render();
   });
@@ -179,13 +211,23 @@
       : r.message || 'No se ha podido borrar la cuenta.';
   });
 
-  $('cuToggle').addEventListener('change', async () => {
-    const on = $('cuToggle').checked;
+  // ---------- «Conectar por internet» paso a paso / «Desconectar de internet» ----------
+  let pendingGo = false;
+  async function setOnline(on) {
     busy = true;
     render();
-    $('cuToggle').checked = on;
     await ask({ type: 'cloud_toggle', on });
     busy = false;
     render();
+  }
+  $('cuGo').addEventListener('click', () => {
+    if (st && st.email) return setOnline(true);
+    // Paso 1: falta la cuenta. Al entrar (o crearla), se conecta solo.
+    pendingGo = true;
+    $('cuHint').textContent = 'Primero entra en tu cuenta (o créala) aquí a la izquierda. Después se conecta solo.';
+    $('cuForgot').hidden = true;
+    $('cuForm').hidden = false;
+    $('cuEmail').focus();
   });
+  $('cuStop').addEventListener('click', () => { pendingGo = false; $('cuHint').textContent = ''; setOnline(false); });
 })();

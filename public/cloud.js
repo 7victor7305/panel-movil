@@ -16,6 +16,8 @@
   const chans = new Map();          // id → { ch, users: Set('watch' | 'link'), status, waiters }
   let watching = false, lastRefresh = 0, refreshing = false;
   let link = null;                  // conexión por internet en marcha (una como mucho)
+  let leaving = false;              // true mientras cerramos sesión nosotros
+  let kicked = false;               // la sesión se cerró desde otro sitio (contraseña cambiada, cuenta borrada...)
   const removing = new Map();       // id → canal que se está cerrando (hay que esperar para abrirlo otra vez)
 
   const emit = () => P.emitCloud && P.emitCloud();
@@ -47,7 +49,11 @@
     client.auth.onAuthStateChange((event, session) => {
       const was = email;
       email = session && session.user ? session.user.email : null;
-      if (event === 'SIGNED_OUT' || (!email && was)) { account = new Map(); online.clear(); unwatch(); if (link) link.lost('signed_out'); }
+      if (event === 'SIGNED_OUT' || (!email && was)) {
+        if (!leaving && was) kicked = true;
+        account = new Map(); online.clear(); unwatch(); if (link) link.lost('signed_out');
+      }
+      if (email) kicked = false;
       if (was !== email) emit();
     });
     return client;
@@ -135,9 +141,11 @@
     if (!email) return 'Primero inicia sesión.';
     try {
       const c = await getClient();
+      leaving = true;
       const { error } = await c.rpc('delete_my_account');
+      leaving = false;
       if (error) return friendly(error);
-    } catch (err) { return friendly(err); }
+    } catch (err) { leaving = false; return friendly(err); }
     await signOut();
     return null;
   }
@@ -160,16 +168,45 @@
     } catch (err) { return friendly(err); }
   }
 
-  async function signOut() {
+  // everywhere = «Cerrar sesión en todos mis dispositivos» (por si se pierde un móvil). Devuelve un error o null.
+  async function signOut(everywhere = false) {
     unwatch();
     if (link) link.lost('signed_out');
-    try { if (client) await client.auth.signOut({ scope: 'local' }); } catch { /* sin internet: se borra igual */ }
+    leaving = true;
+    let problem = null;
+    try {
+      if (client) {
+        const out = await client.auth.signOut({ scope: everywhere ? 'global' : 'local' });
+        if (everywhere && out.error) problem = 'No se ha podido cerrar en los demás dispositivos (¿sin internet?). En este sí se ha cerrado.';
+      }
+    } catch { if (everywhere) problem = 'No se ha podido cerrar en los demás dispositivos (¿sin internet?). En este sí se ha cerrado.'; }
+    leaving = false;
+    kicked = false;
     try { Object.keys(localStorage).filter((k) => AUTH_KEY.test(k)).forEach((k) => localStorage.removeItem(k)); } catch { /* nada */ }
     email = null;
     account = new Map();
     online.clear();
     emit();
+    return problem;
   }
+
+  // ¿Sigue valiendo la sesión? Si se cerró desde otro dispositivo, Supabase lo dice y supabase-js la borra
+  // (avisa con SIGNED_OUT → kicked). Se mira al volver a la app, al abrir Mis ordenadores y cada 5 minutos.
+  let lastCheck = 0;
+  async function check(force) {
+    if (!client || !email || leaving || (!force && Date.now() - lastCheck < 60 * 1000)) return;
+    lastCheck = Date.now();
+    try {
+      const { error } = await client.auth.getUser();
+      if (error && email && /session|jwt|not.?found|missing/i.test(`${error.message} ${error.code}`) && !/fetch|network/i.test(error.message)) {
+        kicked = true;
+        await signOut();
+        kicked = true; // signOut lo borra: aquí sí ha sido desde fuera
+        emit();
+      }
+    } catch { /* sin internet: no se sabe */ }
+  }
+  setInterval(() => { if (!document.hidden) check(true); }, 5 * 60 * 1000);
 
   // ---------- ¿Está en casa? (pregunta por la WiFi a su última dirección) ----------
   async function checkHome(c) {
@@ -270,13 +307,13 @@
 
   P.on('screen', (which) => {
     if (!ENABLED) return;
-    if (which === 'computers') refresh(true);
+    if (which === 'computers') { check(); refresh(true); }
     else if (watching) unwatch();
   });
   document.addEventListener('visibilitychange', () => {
     if (!ENABLED) return;
     if (document.hidden) unwatch();
-    else if (P.screen === 'computers') refresh(true);
+    else { check(); if (P.screen === 'computers') refresh(true); }
   });
 
   // ---------- Cifrar y firmar (igual que lib/remote.js en el ordenador) ----------
@@ -375,6 +412,8 @@
         email = data.session && data.session.user ? data.session.user.email : null;
         if (!email) throw Object.assign(new Error('sin sesión'), { why: 'signed_out' });
       }
+      await check();
+      if (!email) throw Object.assign(new Error('sin sesión'), { why: 'signed_out' });
       await cl.realtime.setAuth();
       await removing.get(c.id);
       if (me.closed) return;
@@ -391,10 +430,49 @@
     return me;
   }
 
+  async function removeFromAccount(id) {
+    try {
+      const c = await getClient();
+      const { error } = await c.from('computers').delete().eq('id', id);
+      if (error) return friendly(error);
+      account.delete(id);
+      online.delete(id);
+      release(id, 'watch');
+      emit();
+      return null;
+    } catch (err) { return friendly(err); }
+  }
+
+  // Para la hoja de conexión: ¿hay sesión?, ¿el ordenador está en la cuenta?, ¿está en línea ahora?
+  async function reach(id) {
+    if (!ENABLED) return { signedIn: false };
+    try {
+      const c = await getClient();
+      if (!email) {
+        const { data } = await c.auth.getSession();
+        email = data.session && data.session.user ? data.session.user.email : null;
+      }
+      if (!email) return { signedIn: false };
+      const { data, error } = await c.from('computers').select('id').eq('id', id);
+      if (error) throw error;
+      if (!data.length) return { signedIn: true, inAccount: false };
+      await c.realtime.setAuth();
+      await removing.get(id);
+      const entry = channelFor(id);
+      entry.users.add('reach');
+      const ok = await Promise.race([joined(entry), new Promise((r) => setTimeout(() => r(false), 6000))]);
+      for (let i = 0; ok && !online.get(id) && i < 15; i++) await new Promise((r) => setTimeout(r, 200)); // la lista de presentes llega justo después
+      const on = !!online.get(id);
+      release(id, 'reach');
+      return { signedIn: true, inAccount: true, online: on };
+    } catch { return { error: true }; } // sin internet
+  }
+
   P.cloud = {
     enabled: ENABLED,
     get email() { return email; },
-    signIn, signOut, refresh, open, forgot, reset, changePassword, deleteAccount,
+    signIn, signOut, signOutAll: () => signOut(true), check, refresh, open, reach, forgot, reset, changePassword, deleteAccount, removeFromAccount,
+    get kicked() { return kicked; }, // para decir «se ha cerrado la sesión» en vez de nada
     // ¿Se puede intentar por internet? (hay sesión; si el ordenador no está, el intento falla solo)
     canReach() { return ENABLED && !!(email || hasStoredSession()); },
     // Dónde está un ordenador vinculado: 'home', 'online', 'off' o null (aún no se sabe)

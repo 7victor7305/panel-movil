@@ -121,7 +121,8 @@
     $('acctOut').hidden = !!mail;
     $('acctIn').hidden = !mail;
     $('acctWho').textContent = mail || '';
-    if (!mail) { disarmLogout(); disarmDelete(); }
+    $('acctKicked').hidden = !!mail || !CLOUD.kicked;
+    if (!mail) { disarmLogout(); disarmDelete(); disarmAll(); }
 
     // Ordenadores de la cuenta que este móvil aún no tiene: se ven, pero hay que vincularlos en casa
     const extra = mail ? CLOUD.unpaired() : [];
@@ -145,6 +146,23 @@
       text.append(name, sub, reach(r.online ? 'online' : 'off'));
       row.append(ic, text);
       li.append(row);
+      // Ordenadores que ya no se usan (otra instalación, uno vendido...): se pueden quitar de la cuenta
+      const out = document.createElement('button');
+      out.type = 'button';
+      out.className = 'acct__link acct__link--danger';
+      out.textContent = 'Quitar de la cuenta';
+      out.addEventListener('click', async () => {
+        if (!out.classList.contains('armed')) {
+          out.classList.add('armed');
+          out.textContent = '¿Quitarlo? Toca otra vez';
+          setTimeout(() => { if (out.isConnected) { out.classList.remove('armed'); out.textContent = 'Quitar de la cuenta'; } }, 4000);
+          return;
+        }
+        out.disabled = true;
+        const error = await CLOUD.removeFromAccount(r.id);
+        if (error) notify(error);
+      });
+      li.append(out);
       ul.append(li);
     }
   }
@@ -211,6 +229,14 @@
     $('acctPwOpen').addEventListener('click', () => { $('acctOk').textContent = ''; fromWelcome = false; openSheet('password'); });
     $('acctForgot').addEventListener('click', () => { setMode('forgot'); $('acctEmail').focus(); });
     $('welcomeSee').addEventListener('click', seeAccount);
+    P.openLogin = () => { // desde la hoja de conexión: Mis ordenadores con la hoja de la cuenta abierta
+      renaming = armed = null;
+      P.show('computers');
+      P.openLayer(() => P.show(P.currentId ? 'panel' : 'welcome'));
+      render();
+      fromWelcome = false;
+      openSheet('login');
+    };
     $('acctBack').addEventListener('click', () => P.closeLayer());
     $('acctCancel').addEventListener('click', () => {
       if (mode === 'code') return setMode('forgot');
@@ -232,7 +258,8 @@
       $('acctError').textContent = error || '';
       if (error) return;
       if (mode === 'forgot') { setMode('code'); $('acctCode').focus(); return; }
-      if (mode === 'password' || mode === 'code') $('acctOk').textContent = 'Contraseña cambiada.';
+      if (mode === 'password') $('acctOk').textContent = 'Contraseña cambiada. En tus otros dispositivos tendrás que volver a iniciar sesión con ella.';
+      if (mode === 'code') $('acctOk').textContent = 'Contraseña cambiada.';
       P.closeLayer();
       if (fromWelcome && P.screen === 'welcome') setTimeout(seeAccount, 50); // tras cerrar la hoja
       else CLOUD.refresh(true);
@@ -252,6 +279,29 @@
       CLOUD.signOut();
     });
   }
+  // «Cerrar sesión en todos mis dispositivos»: dos toques
+  let allArmed = false, allTimer = null;
+  function disarmAll() {
+    clearTimeout(allTimer);
+    allArmed = false;
+    $('acctAll').classList.remove('armed');
+    $('acctAll').textContent = 'Cerrar sesión en todos mis dispositivos';
+  }
+  if (CLOUD) {
+    $('acctAll').addEventListener('click', async () => {
+      if (!allArmed) {
+        allArmed = true;
+        $('acctAll').classList.add('armed');
+        $('acctAll').textContent = '¿Cerrar en todos? Toca otra vez';
+        allTimer = setTimeout(disarmAll, 5000);
+        return;
+      }
+      disarmAll();
+      const problem = await CLOUD.signOutAll();
+      notify(problem || 'Sesión cerrada en todos tus dispositivos.');
+    });
+  }
+
   // «Borrar mi cuenta»: dos toques
   let delArmed = false, delTimer = null;
   function disarmDelete() {

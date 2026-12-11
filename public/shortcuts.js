@@ -10,7 +10,10 @@
     program: { label: 'Programa', icon: 'app', pick: 'Elegir programa en el portátil', filter: 'program' },
     file: { label: 'Archivo', icon: 'file', pick: 'Elegir archivo en el portátil', filter: 'file' },
     url: { label: 'Página web', icon: 'globe' },
+    rutina: { label: 'Rutina', icon: 'bolt' }, // se crean en el ordenador; aquí solo se elige cuál
   };
+  let rutinas = []; // las que hay en el ordenador (nombre, aspecto y nº de pasos)
+  P.on('rutinas', (m) => { rutinas = m.list || []; if (draft && draft.type === 'rutina') syncForm(); });
 
   const screen = $('screenShortcuts'), grid = $('scGrid'), empty = $('scEmpty'), hint = $('scHint'), editBtn = $('scEdit');
   const editor = $('editor'), form = $('edForm');
@@ -82,6 +85,7 @@
   P.on('error', (m) => toast(m.message || 'Ha ocurrido un error.', 'bad'));
 
   P.on('run_result', (m) => {
+    if (m.rutina) { if (!m.ok) toast(m.message, 'bad'); return; } // la tarjeta de abajo cuenta cómo va
     if (m.ok) toast(`${m.name}: abierto en el portátil`, 'ok');
     else { toast(m.message, 'bad'); if (m.missing) requestList(); }
   });
@@ -131,6 +135,12 @@
     name.className = 'tile__name';
     name.textContent = it.name;
     text.append(name);
+    if (it.type === 'rutina') { // marca para distinguir una rutina de un acceso normal
+      const st = document.createElement('span');
+      st.className = 'tile__steps';
+      st.textContent = `▸ ${it.steps || 0} ${it.steps === 1 ? 'paso' : 'pasos'}`;
+      text.append(st);
+    }
     if (it.problem) {
       const warn = document.createElement('span');
       warn.className = 'tile__warn';
@@ -195,7 +205,7 @@
   function run(it) {
     if (!P.send({ type: 'run', id: it.id })) return toast('Sin conexión con el portátil.', 'bad');
     if (navigator.vibrate) navigator.vibrate(12);
-    toast(`Abriendo ${it.name}…`);
+    if (it.type !== 'rutina') toast(`Abriendo ${it.name}…`);
   }
 
   function saveItems(list) {
@@ -284,6 +294,7 @@
       : { name: '', type: 'folder', target: '', icon: 'folder', color: 'cielo' };
     iconTouched = !!item;
     pendingSave = false;
+    P.send({ type: 'rutinas_get' });
     $('toast').hidden = true; // que un aviso antiguo no tape Guardar
     $('edSave').disabled = false;
     edError.textContent = '';
@@ -300,10 +311,25 @@
 
   function syncForm() {
     for (const b of $('edType').children) b.setAttribute('aria-checked', String(b.dataset.v === draft.type));
-    const isUrl = draft.type === 'url';
+    const isUrl = draft.type === 'url', isRut = draft.type === 'rutina';
     $('edTargetUrl').hidden = !isUrl;
-    $('edTargetPath').hidden = isUrl;
-    if (!isUrl) {
+    $('edTargetPath').hidden = isUrl || isRut;
+    $('edTargetRut').hidden = !isRut;
+    if (isRut) {
+      const box = $('edRutList');
+      box.textContent = '';
+      $('edRutNone').hidden = rutinas.length > 0;
+      for (const r of rutinas) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'rutpick' + (draft.target === r.id ? ' is-on' : '');
+        b.setAttribute('aria-pressed', String(draft.target === r.id));
+        b.dataset.id = r.id;
+        b.innerHTML = `${I.svg(r.icon, 22)}<span></span><small>▸ ${r.steps} ${r.steps === 1 ? 'paso' : 'pasos'}</small>`;
+        b.querySelector('span').textContent = r.name;
+        box.append(b);
+      }
+    } else if (!isUrl) {
       $('edTargetLabel').textContent = TYPES[draft.type].label;
       const set = !!draft.target;
       $('edPickText').textContent = set ? draft.target : TYPES[draft.type].pick;
@@ -333,6 +359,15 @@
   });
   edName.addEventListener('input', () => { draft.name = edName.value; edError.textContent = ''; });
   edUrl.addEventListener('input', () => { draft.target = edUrl.value; edError.textContent = ''; });
+  $('edRutList').addEventListener('click', (e) => {
+    const b = e.target.closest('.rutpick'); if (!b) return;
+    const r = rutinas.find((x) => x.id === b.dataset.id); if (!r) return;
+    draft.target = r.id;
+    if (!draft.name.trim()) { draft.name = r.name; edName.value = r.name; }
+    if (!iconTouched) { draft.icon = r.icon; draft.color = r.color; }
+    edError.textContent = '';
+    syncForm();
+  });
 
   $('edPick').addEventListener('click', () => {
     openPicker(draft.type, ({ path, name }) => {
@@ -351,7 +386,7 @@
     const name = draft.name.trim();
     const target = draft.target.trim();
     if (!name) return void (edError.textContent = 'Ponle un nombre al acceso.');
-    if (!target) return void (edError.textContent = draft.type === 'url' ? 'Escribe la dirección de la página.' : 'Elige qué se abre en el portátil.');
+    if (!target) return void (edError.textContent = draft.type === 'url' ? 'Escribe la dirección de la página.' : draft.type === 'rutina' ? 'Elige una rutina.' : 'Elige qué se abre en el portátil.');
     const entry = { id: editingId || newId(), name, type: draft.type, target, icon: draft.icon, color: draft.color };
     // Si mientras tanto lo quitaron desde el ordenador, gana este último cambio: vuelve a la lista
     const list = items.some((i) => i.id === entry.id) ? items.map((i) => (i.id === entry.id ? entry : i)) : [...items, entry];

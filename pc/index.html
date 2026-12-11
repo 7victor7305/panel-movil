@@ -19,6 +19,25 @@
       <div class="status" id="status" role="status"><span class="status__dot"></span><span id="statusText">Conectando…</span></div>
     </header>
 
+    <!-- Mientras un móvil ve la pantalla: siempre a la vista, con «Cortar» -->
+    <div class="watching" id="watching" role="alert" hidden>
+      <span class="watching__eye" aria-hidden="true"></span>
+      <p><b id="watchingText"></b><span>Solo ve la pantalla; no puede mover el ratón ni pulsar nada.</span></p>
+      <button class="btn btn--danger" type="button" id="watchingCut">Cortar</button>
+    </div>
+
+    <!-- Rutina en marcha: siempre a la vista, con «Parar» -->
+    <div class="rtb" id="rtBanner" role="status" aria-live="polite" hidden>
+      <span class="rtb__ic" aria-hidden="true">▸</span>
+      <div class="rtb__body">
+        <b id="rtBannerTitle"></b>
+        <span id="rtBannerStep"></span>
+        <p class="rtb__msg" id="rtBannerMsg" hidden></p>
+        <div class="rtb__q" id="rtBannerQ" hidden></div>
+      </div>
+      <button class="btn btn--danger" type="button" id="rtBannerStop">Parar</button>
+    </div>
+
     <div class="notice" id="notice" role="alert" hidden>
       <p><b>La dirección de este ordenador ha cambiado.</b> La app de Android lo encontrará sola. Si usas el navegador del móvil, vincúlalo otra vez.</p>
       <button class="btn" id="dismiss">Entendido</button>
@@ -84,6 +103,19 @@
         <h2 id="hDev">Móviles vinculados</h2>
         <ul class="devs" id="devs"></ul>
         <p class="devs__empty" id="empty" hidden>Todavía no hay ninguno. Pulsa «Vincular móvil» para añadir el primero.</p>
+
+        <label class="cu__switch sc-allow">
+          <input type="checkbox" id="screenAllow" role="switch">
+          <span class="cu__track" aria-hidden="true"></span>
+          <span class="cu__switchtext">Permitir ver la pantalla desde el móvil</span>
+        </label>
+        <p class="cu__foot">Por la WiFi de casa. Los móviles vinculados pueden ver (no tocar) lo que hay en tu pantalla; siempre te avisará aquí y junto al reloj, con un botón para cortar.</p>
+        <label class="cu__switch sc-allow sc-allow--net">
+          <input type="checkbox" id="screenAllowRemote" role="switch">
+          <span class="cu__track" aria-hidden="true"></span>
+          <span class="cu__switchtext">Permitir ver la pantalla por internet</span>
+        </label>
+        <p class="cu__foot">Apagado de serie. Por internet se ve a saltos (una imagen cada 1-2 segundos), cifrada como todo lo de fuera de casa, y se corta sola a los 10 minutos si no tocas el móvil.</p>
       </section>
     </main>
 
@@ -92,7 +124,10 @@
       <section class="ac__phone" aria-labelledby="hAc">
         <header class="ac__phonehead">
           <h2 id="hAc">Accesos rápidos</h2>
-          <button type="button" class="btn btn--main ac__new" id="acNew">Nuevo acceso</button>
+          <div class="ac__newrow">
+            <button type="button" class="btn ac__new" id="rtNew">Nueva rutina</button>
+            <button type="button" class="btn btn--main ac__new" id="acNew">Nuevo acceso</button>
+          </div>
         </header>
         <div class="ac__scroll" id="acScroll">
           <div class="grid" id="acGrid"></div>
@@ -106,6 +141,82 @@
           <h2>Edita desde aquí</h2>
           <p class="pc__lead">Haz clic en un acceso para cambiarlo, o crea uno nuevo. Los cambios llegan <b>al momento</b> a tus móviles.</p>
         </div>
+
+        <!-- Editor de rutinas: solo existe aquí, en el ordenador -->
+        <form id="rtForm" autocomplete="off" novalidate hidden>
+          <h2 id="rtTitle">Nueva rutina</h2>
+          <p class="pc__lead rt-lead">Una rutina hace varios pasos seguidos y puede preguntarte en el móvil. Solo se crean aquí; el móvil las lanza.</p>
+          <div class="rt-tpl" id="rtTemplates" hidden></div>
+          <label class="field">
+            <span class="field__label">Nombre</span>
+            <input id="rtName" type="text" maxlength="30" placeholder="Por ejemplo: Modo estudio">
+          </label>
+          <div class="field">
+            <span class="field__label">Icono</span>
+            <div class="icons ac__icons" id="rtIcons" role="radiogroup" aria-label="Icono"></div>
+          </div>
+          <div class="field">
+            <span class="field__label">Color</span>
+            <div class="colors ac__colors" id="rtColors" role="radiogroup" aria-label="Color"></div>
+          </div>
+          <div class="field">
+            <span class="field__label">Pasos <small class="rt-count" id="rtCount"></small></span>
+            <ol class="rsteps" id="rtSteps"></ol>
+            <div class="rt-add">
+              <label for="rtAddType" class="field__label">Añadir paso</label>
+              <select id="rtAddType">
+                <option value="abrir">Abrir (programa, carpeta, web o archivo)</option>
+                <option value="esperar_programa">Esperar a que se abra un programa</option>
+                <option value="esperar_ventana">Esperar a una ventana</option>
+                <option value="preguntar">Preguntar en el móvil</option>
+                <option value="avisar">Avisar en el móvil</option>
+                <option value="esperar">Esperar unos segundos</option>
+                <option value="musica">Música (pausar, seguir, volumen)</option>
+                <option value="pulsar_boton">Pulsar un botón de una ventana</option>
+                <option value="clic_en_ventana">Clic en un punto de una ventana</option>
+                <option value="teclas">Pulsar teclas</option>
+              </select>
+              <datalist id="rtWinList"></datalist>
+              <button type="button" class="btn ac__small" id="rtAdd">Añadir</button>
+            </div>
+          </div>
+          <div class="field rt-trig">
+            <label class="rt-trig__check"><input type="checkbox" id="rtTrigOn"> <span>Proponérmela cuando se abra un programa</span></label>
+            <div id="rtTrigBox" hidden>
+              <p class="rs__hint">Nunca se hace sola: cuando ese programa arranque, el móvil te preguntará «Se ha abierto … ¿Quieres que haga la rutina?». Sin móviles conectados, no pasa nada.</p>
+              <div class="rt-trig__pick">
+                <button type="button" class="btn ac__small" id="rtTrigApps">Elegir de mis apps</button>
+                <button type="button" class="btn ac__small" id="rtTrigProcs">Elegir de los abiertos ahora</button>
+              </div>
+              <div class="rs__grid">
+                <label>Nombre que verás<input id="rtTrigLabel" type="text" maxlength="40" placeholder="Valorant"></label>
+                <label>Programa que se vigila<input id="rtTrigProc" type="text" maxlength="60" list="rtProcList" placeholder="RiotClientServices"></label>
+              </div>
+              <datalist id="rtProcList"></datalist>
+            </div>
+          </div>
+          <div class="ac__bar">
+            <p class="form__error" id="rtError" role="alert"></p>
+            <div class="ac__actions">
+              <button type="submit" class="btn btn--main" id="rtSave">Guardar</button>
+              <button type="button" class="btn" id="rtTest">Probar</button>
+              <button type="button" class="btn" id="rtClose">Cerrar</button>
+              <button type="button" class="btn btn--danger" id="rtDelete">Quitar</button>
+            </div>
+          </div>
+          <p class="ac__foot">«Probar» la ejecuta aquí, paso a paso; las preguntas salen arriba. Solo puede hacer lo de la lista de pasos: nunca borra ni cambia archivos.</p>
+        </form>
+
+        <!-- Elegir dónde hacer clic: foto de la ventana -->
+        <dialog class="rt-photo" id="rtPhoto" aria-labelledby="rtPhotoTitle">
+          <h2 id="rtPhotoTitle">Haz clic donde quieras que pulse la rutina</h2>
+          <p class="pc__lead" id="rtPhotoMsg">Así está ahora la ventana. El punto se guarda en %, así vale aunque la ventana cambie de tamaño.</p>
+          <div class="rt-photo__box"><img id="rtPhotoImg" alt="Foto de la ventana elegida"><span class="rt-photo__dot" id="rtPhotoDot" hidden></span></div>
+          <div class="ac__actions">
+            <button type="button" class="btn btn--main" id="rtPhotoOk" disabled>Usar este punto</button>
+            <button type="button" class="btn" id="rtPhotoCancel">Cancelar</button>
+          </div>
+        </dialog>
 
         <form id="acForm" autocomplete="off" novalidate hidden>
           <h2 id="acTitle">Nuevo acceso</h2>
@@ -235,7 +346,9 @@
                 <button type="button" class="btn" id="cuPwCancel">Cancelar</button>
               </div>
             </form>
-            <p class="cu__ok" id="cuOk" role="status"></p>
+            <p class="cu__ok" id="cuOk" role="status" aria-live="polite"></p>
+            <button type="button" class="cu__link cu__link--danger" id="cuLogoutAll">Cerrar sesión en todos mis dispositivos</button>
+            <p class="cu__foot">Por si pierdes un móvil: la cuenta se cierra en todos los ordenadores y móviles, también en este. Cada uno tendrá que volver a entrar.</p>
             <button type="button" class="btn btn--danger cu__del" id="cuDelete">Borrar mi cuenta</button>
             <p class="cu__foot">Borra la cuenta y todos sus ordenadores de internet. Lo de casa (móviles vinculados, accesos) sigue igual.</p>
           </div>
@@ -243,16 +356,21 @@
       </section>
 
       <section class="pc__card cu__card cu__card--remote" aria-labelledby="hRemote">
-        <h2 id="hRemote">Fuera de casa</h2>
-        <label class="cu__switch">
-          <input type="checkbox" id="cuToggle" role="switch">
-          <span class="cu__track" aria-hidden="true"></span>
-          <span class="cu__switchtext">Permitir usar el panel fuera de casa</span>
-        </label>
-        <p class="cu__state" id="cuState" role="status"><span class="cu__dot"></span><span id="cuStateText">Apagado</span></p>
+        <h2 id="hRemote">Conexión</h2>
+        <p class="cu__wifi"><span class="cu__tick" aria-hidden="true">✓</span><span><b>Por WiFi:</b> siempre activo en tu red de casa. No hace falta nada.</span></p>
+
+        <h3 class="cu__h3">Por internet (fuera de casa)</h3>
+        <ol class="cu__road" id="cuRoad" aria-label="Pasos para conectar por internet">
+          <li id="cuStep1">Entrar en tu cuenta</li>
+          <li id="cuStep2">Conectar este ordenador a internet</li>
+          <li id="cuStep3">En línea</li>
+        </ol>
+        <p class="cu__state" id="cuState" role="status"><span class="cu__dot"></span><span id="cuStateText">Desconectado</span></p>
         <p class="cu__detail" id="cuDetail"></p>
+        <button type="button" class="bigbtn cu__go" id="cuGo">Conectar por internet</button>
+        <p class="cu__hint" id="cuHint" role="status"></p>
+        <button type="button" class="btn cu__stop" id="cuStop" hidden>Desconectar de internet</button>
         <ol class="steps">
-          <li>Inicia sesión aquí y enciende el interruptor.</li>
           <li>En la app del móvil, entra en <b>Mis ordenadores › Fuera de casa</b> con el mismo correo.</li>
           <li>Los móviles tienen que estar <b>vinculados con el QR</b> en casa antes.</li>
         </ol>
@@ -276,6 +394,7 @@
   <script src="/icons.js"></script>
   <script src="/pc/pc.js"></script>
   <script src="/pc/accesos.js"></script>
+  <script src="/pc/rutinas.js"></script>
   <script src="/pc/cuenta.js"></script>
 </body>
 </html>

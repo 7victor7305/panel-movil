@@ -34,6 +34,12 @@ if ($CanAutostart) {
   $auto.add_Click({ Say ("autostart " + [int]$auto.Checked) })
   [void]$menu.Items.Add($auto)
 }
+# Mientras un móvil ve la pantalla: aviso y opción para cortar (oculta el resto del tiempo)
+$cut = New-Object System.Windows.Forms.ToolStripMenuItem("Cortar: dejar de compartir la pantalla")
+$cut.Visible = $false
+$cut.add_Click({ Say 'cut' })
+[void]$menu.Items.Insert(0, $cut)
+
 [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
 $quit = $menu.Items.Add("Salir (los m${o}viles dejan de funcionar)")
 $quit.add_Click({ $tray.Visible = $false; Say 'quit'; [System.Windows.Forms.Application]::Exit() })
@@ -45,6 +51,31 @@ $tray.Visible = $true
 if ($Hello) {
   $tray.ShowBalloonTip(5000, $name, "Est${([char]0xE1)} en marcha. Lo encontrar${([char]0xE1)}s aqu${([char]0xED)}, junto al reloj.", [System.Windows.Forms.ToolTipIcon]::Info)
 }
+
+# Mensajes del servidor por la entrada estándar (sin bloquear la bandeja): "watch <móviles>" / "watch-end"
+$stdin = [Console]::In
+$pending = $stdin.ReadLineAsync()
+$inbox = New-Object System.Windows.Forms.Timer
+$inbox.Interval = 300
+$inbox.add_Tick({
+  while ($script:pending -ne $null -and $script:pending.IsCompleted) {
+    $line = $script:pending.Result
+    if ($line -eq $null) { $script:pending = $null; break }
+    if ($line.StartsWith('watch ')) {
+      $who = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($line.Substring(6)))
+      $tip = "$name - $who est${([char]0xE1)} viendo tu pantalla"
+      if ($tip.Length -gt 63) { $tip = $tip.Substring(0, 63) }
+      $tray.Text = $tip
+      $cut.Visible = $true
+      $tray.ShowBalloonTip(6000, $name, "El m${o}vil $who est${([char]0xE1)} viendo tu pantalla. Para cortarlo: clic derecho en este icono > Cortar.", [System.Windows.Forms.ToolTipIcon]::Warning)
+    } elseif ($line -eq 'watch-end') {
+      $tray.Text = "$name - en marcha"
+      $cut.Visible = $false
+    }
+    $script:pending = $stdin.ReadLineAsync()
+  }
+})
+$inbox.Start()
 
 # Si el servidor se cierra (o se cae), el icono también desaparece
 $watch = New-Object System.Windows.Forms.Timer

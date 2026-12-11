@@ -21,7 +21,9 @@ const network = require('./lib/network');
 const tray = require('./lib/tray');
 const cloud = require('./lib/cloud');
 const remote = require('./lib/remote');
-const { PACKAGED, APP_DIR, DATA_DIR } = require('./lib/paths');
+const screenShare = require('./lib/screen');
+const rutinas = require('./lib/rutinas');
+const { PACKAGED, APP_DIR, DATA_DIR, PC_NAME } = require('./lib/paths');
 const { version: VERSION } = require('./package.json');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -208,7 +210,12 @@ async function saveShortcuts(items, from) {
   return null;
 }
 
-async function runShortcut(id) {
+async function runShortcut(id, origin) {
+  const item = shortcuts.find(String(id || ''));
+  if (item && item.type === 'rutina') {
+    if (!origin) return { ok: false, name: item.name, message: 'Las rutinas se prueban con su botón «Probar».' };
+    return { name: item.name, rutina: true, ...(await rutinas.start(item.target, origin)) };
+  }
   const r = await shortcuts.open(String(id || ''));
   console.log(`  ▶ ${r.ok ? 'Abierto' : 'No se pudo abrir'}: ${r.name || id}${r.ok ? '' : ' — ' + r.message}`);
   return r;
@@ -250,6 +257,21 @@ async function handleAuthed(ws, msg, ip) {
     case 'media_appmute': media.command('appmute', !!msg.muted); return;
     case 'media_seek': media.command('seek', msg.pos); return;
 
+    // ---------- Ver la pantalla (solo ver) ----------
+    case 'screen_sub': {
+      if (ws.remote && !screenShare.allowRemote) return send(ws, { type: 'screen_error', fatal: true, message: 'En el ordenador está apagado «Permitir ver la pantalla por internet» (pestaña «Móviles»).' });
+      if (!ws.remote && !screenShare.allowLocal) return send(ws, { type: 'screen_error', fatal: true, message: 'En el ordenador está apagado «Permitir ver la pantalla desde el móvil».' });
+      const dev = pairing.find(ws.deviceId);
+      screenShare.add(ws, dev ? dev.name : 'Móvil', { quality: msg.quality, screen: Number(msg.screen) });
+      return;
+    }
+    case 'screen_set':
+      return screenShare.update(ws, { quality: msg.quality, screen: Number.isInteger(msg.screen) ? msg.screen : undefined, paused: typeof msg.paused === 'boolean' ? msg.paused : undefined });
+    case 'screen_ack':
+      return screenShare.ack(ws, Number(msg.seq));
+    case 'screen_unsub':
+      return screenShare.remove(ws);
+
     case 'shortcuts_get':
       return sendShortcuts(ws);
 
@@ -260,7 +282,24 @@ async function handleAuthed(ws, msg, ip) {
     }
 
     case 'run':
-      return send(ws, { type: 'run_result', id: msg.id, ...(await runShortcut(msg.id)) });
+      return send(ws, { type: 'run_result', id: msg.id, ...(await runShortcut(msg.id, phoneOrigin(ws))) });
+
+    // ---------- Rutinas: el móvil solo las ve, las lanza (con «run»), contesta y para ----------
+    case 'rutinas_get':
+      return send(ws, { type: 'rutinas', list: rutinas.summary() });
+    case 'rutina_respuesta':
+      if (!rutinas.answer(Number(msg.runId), msg.option, ws.deviceId)) send(ws, { type: 'rutina_pregunta_fin', runId: Number(msg.runId) });
+      return;
+    case 'rutina_propuesta_resp': {
+      const r = await rutinas.respond(msg.propId, ['si', 'no', 'hoy'].includes(msg.answer) ? msg.answer : 'no', phoneOrigin(ws));
+      if (!r.ok && r.message) send(ws, { type: 'run_result', rutina: true, ok: false, message: r.message });
+      return;
+    }
+    case 'rutina_parar': {
+      const dev = pairing.find(ws.deviceId);
+      rutinas.stop(`desde el móvil «${dev ? dev.name : 'Móvil'}»`);
+      return;
+    }
 
     case 'browse': {
       try {
@@ -277,8 +316,17 @@ function authorize(ws, device) {
   ws.authed = true;
   ws.deviceId = device.id;
   pairing.seen(device.id);
-  send(ws, { type: 'auth_ok', host: os.hostname(), address: ip ? `${ip}:${PORT}` : null });
+  send(ws, { type: 'auth_ok', host: PC_NAME, address: ip ? `${ip}:${PORT}` : null });
+  send(ws, rutinas.state());
+  rutinas.rebind(device.id, ws); // si había lanzado una rutina, sus preguntas le siguen llegando
+  for (const p of rutinas.pendingProposals()) send(ws, p); // «se ha abierto X…» pendiente
   pushPc();
+}
+
+// Quién lanza una rutina (para mandarle sus preguntas y avisos)
+function phoneOrigin(ws) {
+  const dev = pairing.find(ws.deviceId);
+  return { label: `el móvil «${dev ? dev.name : 'Móvil'}»`, key: ws.deviceId, ws };
 }
 
 wss.on('connection', (ws, req) => {
@@ -289,10 +337,10 @@ wss.on('connection', (ws, req) => {
 
   // Si no se identifica enseguida, se le echa
   const timer = setTimeout(() => { if (!ws.authed) ws.close(4001, 'sin autenticar'); }, 30 * 1000);
-  ws.on('close', () => { clearTimeout(timer); updateMediaActive(); pushPc(); });
+  ws.on('close', () => { clearTimeout(timer); screenShare.remove(ws, 'se ha cortado la conexión'); updateMediaActive(); pushPc(); });
   ws.on('error', () => {});
 
-  send(ws, { type: 'hello', id: pairing.computerId, name: os.hostname(), nonce, mdns: MDNS ? `${MDNS}:${PORT}` : null });
+  send(ws, { type: 'hello', id: pairing.computerId, name: PC_NAME, nonce, mdns: MDNS ? `${MDNS}:${PORT}` : null });
 
   ws.on('message', (raw) => {
     let msg;
@@ -372,6 +420,7 @@ function dropRemote(id) {
   clearTimeout(rc.timer);
   remoteClients.delete(id);
   rc.readyState = 3;
+  screenShare.remove(rc, 'se ha cortado la conexión');
   updateMediaActive();
   pushPc();
 }
@@ -414,7 +463,9 @@ cloud.on('cmd', (envelope) => {
   if (msg.type === 'hello') {
     if (isNew) console.log(`  ✔ Móvil conectado por internet: ${device.name}`);
     pairing.seen(device.id);
-    send(rc, { type: 'auth_ok', host: os.hostname(), address: ip ? `${ip}:${PORT}` : null, remote: true });
+    send(rc, { type: 'auth_ok', host: PC_NAME, address: ip ? `${ip}:${PORT}` : null, remote: true });
+    send(rc, rutinas.state());
+    rutinas.rebind(device.id, rc);
     pushPc();
     return;
   }
@@ -445,6 +496,9 @@ async function pcState() {
     devices: pairing.devices.map((d) => ({ ...d, online: online.has(d.id) || away.has(d.id), remote: away.has(d.id) })),
     addressChanged,
     lastPaired,
+    screenWatching: screenShare.watching,   // nombres de los móviles que están viendo la pantalla ahora
+    screenAllowLocal: screenShare.allowLocal,
+    screenAllowRemote: screenShare.allowRemote,
   };
 }
 
@@ -481,11 +535,48 @@ function handlePcShortcuts(ws, msg) {
       send(ws, { type: 'apps', reqId, apps: entries.map(({ name, path: target }) => ({ name, path: target })) });
     },
   };
+  // Rutinas: SOLO se crean y editan aquí (la ventana del ordenador). Todo pasa por la validación de lib/rutinas.js
+  Object.assign(jobs, {
+    rutinas_get: () => send(ws, { type: 'rutinas_full', reqId, list: rutinas.list, templates: rutinas.templates() }),
+    rutina_save: async () => {
+      let r;
+      try { r = rutinas.saveRutina(msg.rutina); } catch (err) {
+        if (!err.userMessage) throw err;
+        return send(ws, { type: 'rutina_error', reqId, message: err.message });
+      }
+      // Una rutina nueva aparece también como botón en la cuadrícula (luego se puede quitar o mover)
+      if (msg.addTile && !shortcuts.load().some((i) => i.type === 'rutina' && i.target === r.id)) {
+        const items = shortcuts.load();
+        if (items.length < 60) {
+          items.push({ id: 'r' + r.id.slice(0, 30), name: r.name, type: 'rutina', target: r.id, icon: r.icon, color: r.color });
+          shortcuts.save(shortcuts.validateList(items));
+        }
+      }
+      await broadcastShortcuts();
+      send(ws, { type: 'rutina_saved', reqId, id: r.id });
+    },
+    rutina_delete: async () => {
+      rutinas.deleteRutina(String(msg.id || ''));
+      shortcuts.dropRutina(String(msg.id || ''));
+      await broadcastShortcuts();
+      send(ws, { type: 'rutina_saved', reqId, id: null });
+    },
+    rutina_test: async () => send(ws, { type: 'rutina_started', reqId, ...(await rutinas.start(String(msg.id || ''), { label: 'la ventana del ordenador', key: 'pc', ws })) }),
+    rutina_parar: () => { rutinas.stop('desde la ventana del ordenador'); },
+    rutina_respuesta: () => { rutinas.answer(Number(msg.runId), msg.option, 'pc'); },
+    // Para el editor: ventanas abiertas, botones de una ventana y su foto (para elegir dónde hacer clic)
+    rutina_app_programa: async () => { const r = await rutinas.resolveApp(msg.appid); send(ws, { type: 'rutina_app_programa', reqId, ...r }); },
+    rutina_procesos: async () => send(ws, { type: 'rutina_procesos', reqId, list: await rutinas.runningPrograms() }),
+    rutina_ventanas: async () => { const r = await rutinas.windowList(); send(ws, { type: 'rutina_ventanas', reqId, list: r.ok ? [...new Set(r.list.map((w) => w.t))].slice(0, 60) : [] }); },
+    rutina_botones: async () => { const r = await rutinas.windowButtons(msg.title); send(ws, { type: 'rutina_botones', reqId, ok: !!r.ok, list: r.list || [], error: r.error }); },
+    rutina_foto: async () => { const r = await rutinas.windowPhoto(msg.title); send(ws, { type: 'rutina_foto', reqId, ok: !!r.ok, w: r.w, h: r.h, jpeg: r.jpeg, error: r.error }); },
+  });
   // Cuenta de Supabase (pestaña «Cuenta»): la contraseña solo pasa por aquí, no se guarda
   Object.assign(jobs, {
     cloud_login: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.signIn(msg.email, msg.password, false)) }),
     cloud_signup: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.signIn(msg.email, msg.password, true)) }),
     cloud_logout: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.signOut()) }),
+    cloud_logout_all: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.signOutAll()) }),
     cloud_toggle: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.setEnabled(msg.on === true)) }),
     cloud_forgot: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.forgot(msg.email)) }),
     cloud_reset: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.reset(msg.email, msg.code, msg.password)) }),
@@ -512,12 +603,16 @@ pcWss.on('connection', (ws) => {
     if (msg.type === 'new_code') freshCode();
     else if (msg.type === 'cancel_code') { pairing.cancelCode(); lastPaired = null; }
     else if (msg.type === 'dismiss_change') addressChanged = false;
+    else if (msg.type === 'screen_cut') screenShare.cutAll();
+    else if (msg.type === 'screen_allow') screenShare.setAllowLocal(msg.on === true);
+    else if (msg.type === 'screen_allow_remote') screenShare.setAllowRemote(msg.on === true);
     else if (msg.type === 'unlink') {
       const far = remoteClients.get(String(msg.id));
       if (far) { send(far, { type: 'auth_fail', reason: 'unpaired' }); dropRemote(far.deviceId); }
       pairing.remove(String(msg.id));
       for (const c of wss.clients) {
         if (c.deviceId === msg.id) {
+          screenShare.remove(c, 'desvinculado');
           send(c, { type: 'auth_fail', reason: 'unpaired' });
           c.authed = false;
           c.mediaSub = false;
@@ -532,8 +627,24 @@ pcWss.on('connection', (ws) => {
   pushPc();
   sendShortcuts(ws);
   send(ws, cloud.getStatus());
+  send(ws, rutinas.state());
 });
 cloud.on('change', () => { const st = cloud.getStatus(); for (const c of pcWss.clients) send(c, st); });
+// Rutinas: avisos y preguntas a quien la lanzó; el estado («en marcha, paso 3 de 6») a todos
+shortcuts.setRutinas({ exists: rutinas.exists, steps: (id) => (rutinas.get(id) || { steps: [] }).steps.length });
+rutinas.attach({
+  toOrigin: (origin, obj) => { if (origin && origin.ws) send(origin.ws, obj); },
+  toPhones: (obj) => { for (const c of phones().filter((x) => x.authed)) send(c, obj); },
+  hasPhones: () => phones().some((x) => x.authed && x.readyState === 1),
+  broadcast: (obj) => { for (const c of [...phones().filter((x) => x.authed), ...pcWss.clients]) send(c, obj); },
+});
+rutinas.on('list', () => {
+  for (const c of phones().filter((x) => x.authed)) send(c, { type: 'rutinas', list: rutinas.summary() });
+  for (const c of pcWss.clients) send(c, { type: 'rutinas_full', list: rutinas.list, templates: rutinas.templates() });
+});
+
+// Quién está viendo la pantalla: se dice en la ventana y en el icono de la bandeja
+screenShare.on('change', (names) => { pushPc(); tray.setWatching(names); });
 
 // ¿Ha cambiado la dirección (otra WiFi, router reiniciado...)?
 async function checkAddress() {
@@ -574,7 +685,7 @@ async function start() {
     console.log(`  Si no aparece, abre en este ordenador:  http://localhost:${PORT}/pc/`);
     console.log('\n  Para pararlo: icono de la bandeja (junto al reloj) > Salir, o Ctrl + C\n');
     if (!BACKGROUND) openWindow();
-    tray.start({ open: openWindow, quit: () => cloud.shutdown().finally(() => process.exit(0)) }, { hello: PACKAGED && !BACKGROUND });
+    tray.start({ open: openWindow, quit: () => cloud.shutdown().finally(() => process.exit(0)), cut: () => screenShare.cutAll() }, { hello: PACKAGED && !BACKGROUND });
     // Conexión desde fuera de casa: si está apagada o no hay sesión, no se conecta a nada
     cloud.start({ computerId: pairing.computerId, version: VERSION })
       .catch((err) => console.error('  ! Aviso de la conexión remota:', err && err.message));
