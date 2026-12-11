@@ -297,6 +297,14 @@ while ($true) {
       'press' { Result $m.id ([PanelRutinas]::Press([string]$m.title, [string]$m.name)) }
       'click' { Result $m.id ([PanelRutinas]::Click([string]$m.title, [double]$m.x, [double]$m.y)) }
       'keys' { Result $m.id ([PanelRutinas]::Keys([string]$m.title, [string]$m.combo)) }
+      'resolve' {
+        # Qué programa hay detrás de una app de la lista de Inicio (su acceso directo). Solo leer.
+        $sh = New-Object -ComObject Shell.Application
+        $it = $sh.NameSpace('shell:AppsFolder').Items() | Where-Object { $_.Path -eq [string]$m.appid } | Select-Object -First 1
+        $t = $null
+        if ($it) { try { $t = $it.ExtendedProperty('System.Link.TargetParsingPath') } catch { } }
+        if ($t) { Reply $m.id ('{"ok":true,"target":' + ([string]$t | ConvertTo-Json -Compress) + '}') } else { Reply $m.id '{"ok":false,"error":"notarget"}' }
+      }
       'open' {
         $r = [PanelRutinas]::Open([string]$m.file, [string]$m.args)
         if ($r -eq '') { Reply $m.id '{"ok":true}' }

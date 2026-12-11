@@ -104,6 +104,19 @@
     <button class="btn rt__ok" type="button" id="rtOk" hidden>Vale</button>
   </section>
 
+  <!-- «Se ha abierto X. ¿Quieres que haga la rutina?» (nunca se hace sola) -->
+  <section class="rt rt--prop" id="rpCard" aria-live="polite" hidden>
+    <div class="rt__head">
+      <span class="rt__ic" aria-hidden="true">▸</span>
+      <div class="rt__title"><b id="rpTitle"></b><small id="rpText"></small></div>
+    </div>
+    <div class="rt__opts">
+      <button class="btn btn--main" type="button" id="rpYes">Sí</button>
+      <button class="btn" type="button" id="rpNo">Ahora no</button>
+      <button class="btn" type="button" id="rpToday">No volver a preguntar hoy</button>
+    </div>
+  </section>
+
   <!-- Cómo conectar con este ordenador (píldora del panel) -->
   <div class="sheet" id="viaSheet" hidden>
     <div class="sheet__back" id="viaBack"></div>

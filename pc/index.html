@@ -180,6 +180,21 @@
               <button type="button" class="btn ac__small" id="rtAdd">Añadir</button>
             </div>
           </div>
+          <div class="field rt-trig">
+            <label class="rt-trig__check"><input type="checkbox" id="rtTrigOn"> <span>Proponérmela cuando se abra un programa</span></label>
+            <div id="rtTrigBox" hidden>
+              <p class="rs__hint">Nunca se hace sola: cuando ese programa arranque, el móvil te preguntará «Se ha abierto … ¿Quieres que haga la rutina?». Sin móviles conectados, no pasa nada.</p>
+              <div class="rt-trig__pick">
+                <button type="button" class="btn ac__small" id="rtTrigApps">Elegir de mis apps</button>
+                <button type="button" class="btn ac__small" id="rtTrigProcs">Elegir de los abiertos ahora</button>
+              </div>
+              <div class="rs__grid">
+                <label>Nombre que verás<input id="rtTrigLabel" type="text" maxlength="40" placeholder="Valorant"></label>
+                <label>Programa que se vigila<input id="rtTrigProc" type="text" maxlength="60" list="rtProcList" placeholder="RiotClientServices"></label>
+              </div>
+              <datalist id="rtProcList"></datalist>
+            </div>
+          </div>
           <div class="ac__bar">
             <p class="form__error" id="rtError" role="alert"></p>
             <div class="ac__actions">

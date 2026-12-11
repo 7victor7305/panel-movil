@@ -106,6 +106,27 @@
   });
   $('rtStop').addEventListener('click', () => P.send({ type: 'rutina_parar' }));
 
+  // ---------- «Se ha abierto X. ¿Quieres que haga la rutina?» ----------
+  const prop = $('rpCard');
+  let pending = null;
+  P.on('rutina_propuesta', (m) => {
+    pending = m;
+    $('rpTitle').textContent = `Se ha abierto «${m.program}»`;
+    $('rpText').textContent = `¿Quieres que haga la rutina «${m.name}»?`;
+    prop.hidden = false;
+    if (navigator.vibrate) navigator.vibrate([30, 60, 30]);
+  });
+  P.on('rutina_propuesta_fin', (m) => { if (pending && pending.propId === m.propId) { pending = null; prop.hidden = true; } });
+  const reply = (answer) => {
+    if (!pending) return;
+    P.send({ type: 'rutina_propuesta_resp', propId: pending.propId, answer });
+    pending = null;
+    prop.hidden = true;
+  };
+  $('rpYes').addEventListener('click', () => reply('si'));
+  $('rpNo').addEventListener('click', () => reply('no'));
+  $('rpToday').addEventListener('click', () => reply('hoy'));
+
   // Al cambiar de ordenador, lo de la rutina del anterior ya no aplica
-  P.on('reset', () => { state = null; clearQuestion(); $('rtMsg').hidden = true; $('rtOk').hidden = true; show(false); });
+  P.on('reset', () => { pending = null; prop.hidden = true; state = null; clearQuestion(); $('rtMsg').hidden = true; $('rtOk').hidden = true; show(false); });
 })();

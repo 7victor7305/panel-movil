@@ -56,7 +56,7 @@
       if (!PC.send({ ...msg, reqId })) { waiting.delete(reqId); resolve({ type: 'rutina_error', message: 'El panel está cerrado.' }); }
     });
   }
-  for (const t of ['rutina_saved', 'rutina_error', 'rutina_started', 'pc_error', 'rutina_ventanas', 'rutina_botones', 'rutina_foto']) {
+  for (const t of ['rutina_saved', 'rutina_error', 'rutina_started', 'pc_error', 'rutina_ventanas', 'rutina_botones', 'rutina_foto', 'rutina_app_programa', 'rutina_procesos']) {
     PC.on(t, (m) => { const fn = waiting.get(m.reqId); if (fn) { waiting.delete(m.reqId); fn(m); } });
   }
   PC.on('rutinas_full', (m) => { list = m.list || []; templates = m.templates || []; });
@@ -76,6 +76,7 @@
     $('rtTitle').textContent = r ? 'Editar rutina' : 'Nueva rutina';
     $('rtError').textContent = '';
     $('rtName').value = draft.name;
+    renderTrig();
     $('rtDelete').hidden = !r;
     disarmDelete();
     // Plantillas, solo al crear: se copian y luego se editan
@@ -103,12 +104,46 @@
     $('rtName').value = draft.name;
     render();
   });
+  // ---------- «Proponérmela cuando se abra…» ----------
+  function renderTrig() {
+    const t = draft.trigger;
+    $('rtTrigOn').checked = !!t;
+    $('rtTrigBox').hidden = !t;
+    $('rtTrigLabel').value = t ? t.label || '' : '';
+    $('rtTrigProc').value = t ? t.process || '' : '';
+  }
+  $('rtTrigOn').addEventListener('change', () => {
+    if (!draft) return;
+    draft.trigger = $('rtTrigOn').checked ? { process: '', label: '' } : null;
+    renderTrig();
+  });
+  $('rtTrigLabel').addEventListener('input', () => { if (draft && draft.trigger) draft.trigger.label = $('rtTrigLabel').value; });
+  $('rtTrigProc').addEventListener('input', () => { if (draft && draft.trigger) draft.trigger.process = $('rtTrigProc').value.replace(/\.exe$/i, ''); });
+  $('rtTrigApps').addEventListener('click', () => {
+    if (!window.PCAccesos) return;
+    window.PCAccesos.pickApp(async (a) => {
+      if (!draft || !draft.trigger) return;
+      draft.trigger.label = a.name.slice(0, 40);
+      const r = await ask({ type: 'rutina_app_programa', appid: String(a.path || '').replace(/^shell:AppsFolder\\/i, '') });
+      if (r.ok) { draft.trigger.process = r.process; toast(`Se vigilará «${r.process}» (el programa que abre «${a.name}»). Puedes cambiarlo.`, 'ok'); }
+      else toast('No sé qué programa abre esa app. Ábrela y usa «Elegir de los abiertos ahora».', 'bad');
+      renderTrig();
+    });
+  });
+  $('rtTrigProcs').addEventListener('click', async () => {
+    const r = await ask({ type: 'rutina_procesos' });
+    $('rtProcList').innerHTML = (r.list || []).map((n) => `<option value="${esc(n)}">`).join('');
+    toast('Escribe en «Programa que se vigila» y elige de la lista de programas abiertos.');
+    $('rtTrigProc').focus();
+  });
+
   window.PCRutinas = { open, close, get dirty() { return !!draft && JSON.stringify(clean(draft)) !== savedJson; } };
 
   // ---------- Pintar el editor ----------
   function clean(d) {
+    const trig = d.trigger && d.trigger.process ? { trigger: { process: d.trigger.process, label: d.trigger.label || d.trigger.process } } : {};
     return {
-      id: d.id, name: d.name, icon: d.icon, color: d.color,
+      id: d.id, name: d.name, icon: d.icon, color: d.color, ...trig,
       steps: d.steps.map((s) => {
         const o = { ...s };
         if (o.type === 'abrir' && (o.kind !== 'program' || !o.args)) delete o.args;

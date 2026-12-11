@@ -531,6 +531,8 @@ input:focus-visible { outline: 3px solid var(--texto); outline-offset: 2px; }
 .rt__qtime { color: var(--apagado); }
 .rt__ok { margin: 0; }
 body.has-rt { padding-bottom: 12rem; }
+.rt--prop { border-top-color: var(--sol); z-index: 36; }
+.rt--prop .rt__ic { background: var(--sol); }
 
 /* «Pantalla»: ver la del ordenador (color sol) */
 .live { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .7rem; border-radius: 999px; border: 2px solid var(--sol); font-weight: 800; font-size: .85rem; white-space: nowrap; }

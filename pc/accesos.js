@@ -243,7 +243,10 @@
     $('acIdle').hidden = false;
     render();
   }
-  window.PCAccesos = { close: () => { if (draft) closeEditor(); } };
+  window.PCAccesos = {
+    close: () => { if (draft) closeEditor(); },
+    pickApp: (cb) => { appPick = cb; openApps(); }, // para «Proponérmela cuando se abra…»
+  };
 
   function sync() {
     for (const b of $('acType').children) b.setAttribute('aria-checked', String(b.dataset.v === draft.type));
@@ -325,14 +328,16 @@
   let apps = null, appsReq = 0;
   const plain = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-  $('acApps').addEventListener('click', () => {
+  let appPick = null; // si la pide el editor de rutinas: a quién darle la app elegida
+  function openApps() {
     search.value = '';
     appsReq = ++reqSeq;
     dlg.showModal();
     search.focus();
     renderApps();
     if (!PC.send({ type: 'apps_get', reqId: appsReq })) appsMsg.textContent = 'El panel está cerrado.';
-  });
+  }
+  $('acApps').addEventListener('click', () => { appPick = null; openApps(); });
   function renderApps() {
     appsList.textContent = '';
     if (!apps) { appsMsg.textContent = 'Leyendo…'; return; }
@@ -352,6 +357,7 @@
       b.append(ic, name);
       b.addEventListener('click', () => {
         dlg.close();
+        if (appPick) { const cb = appPick; appPick = null; return cb(a); }
         appName = a.name;
         chosen(a.path, a.name);
       });

@@ -290,6 +290,11 @@ async function handleAuthed(ws, msg, ip) {
     case 'rutina_respuesta':
       if (!rutinas.answer(Number(msg.runId), msg.option, ws.deviceId)) send(ws, { type: 'rutina_pregunta_fin', runId: Number(msg.runId) });
       return;
+    case 'rutina_propuesta_resp': {
+      const r = await rutinas.respond(msg.propId, ['si', 'no', 'hoy'].includes(msg.answer) ? msg.answer : 'no', phoneOrigin(ws));
+      if (!r.ok && r.message) send(ws, { type: 'run_result', rutina: true, ok: false, message: r.message });
+      return;
+    }
     case 'rutina_parar': {
       const dev = pairing.find(ws.deviceId);
       rutinas.stop(`desde el móvil «${dev ? dev.name : 'Móvil'}»`);
@@ -314,6 +319,7 @@ function authorize(ws, device) {
   send(ws, { type: 'auth_ok', host: PC_NAME, address: ip ? `${ip}:${PORT}` : null });
   send(ws, rutinas.state());
   rutinas.rebind(device.id, ws); // si había lanzado una rutina, sus preguntas le siguen llegando
+  for (const p of rutinas.pendingProposals()) send(ws, p); // «se ha abierto X…» pendiente
   pushPc();
 }
 
@@ -559,6 +565,8 @@ function handlePcShortcuts(ws, msg) {
     rutina_parar: () => { rutinas.stop('desde la ventana del ordenador'); },
     rutina_respuesta: () => { rutinas.answer(Number(msg.runId), msg.option, 'pc'); },
     // Para el editor: ventanas abiertas, botones de una ventana y su foto (para elegir dónde hacer clic)
+    rutina_app_programa: async () => { const r = await rutinas.resolveApp(msg.appid); send(ws, { type: 'rutina_app_programa', reqId, ...r }); },
+    rutina_procesos: async () => send(ws, { type: 'rutina_procesos', reqId, list: await rutinas.runningPrograms() }),
     rutina_ventanas: async () => { const r = await rutinas.windowList(); send(ws, { type: 'rutina_ventanas', reqId, list: r.ok ? [...new Set(r.list.map((w) => w.t))].slice(0, 60) : [] }); },
     rutina_botones: async () => { const r = await rutinas.windowButtons(msg.title); send(ws, { type: 'rutina_botones', reqId, ok: !!r.ok, list: r.list || [], error: r.error }); },
     rutina_foto: async () => { const r = await rutinas.windowPhoto(msg.title); send(ws, { type: 'rutina_foto', reqId, ok: !!r.ok, w: r.w, h: r.h, jpeg: r.jpeg, error: r.error }); },
@@ -626,6 +634,8 @@ cloud.on('change', () => { const st = cloud.getStatus(); for (const c of pcWss.c
 shortcuts.setRutinas({ exists: rutinas.exists, steps: (id) => (rutinas.get(id) || { steps: [] }).steps.length });
 rutinas.attach({
   toOrigin: (origin, obj) => { if (origin && origin.ws) send(origin.ws, obj); },
+  toPhones: (obj) => { for (const c of phones().filter((x) => x.authed)) send(c, obj); },
+  hasPhones: () => phones().some((x) => x.authed && x.readyState === 1),
   broadcast: (obj) => { for (const c of [...phones().filter((x) => x.authed), ...pcWss.clients]) send(c, obj); },
 });
 rutinas.on('list', () => {
