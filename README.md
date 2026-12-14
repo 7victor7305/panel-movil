@@ -18,6 +18,7 @@ Web: **https://7victor7305.github.io/panel-movil/** · Todas las versiones: [Rel
 - **Fuera de casa, si quieres**: con la app de Android y una cuenta gratuita, también con datos móviles (ver abajo). En el panel, una píldora dice siempre por dónde va (WiFi o internet) y deja elegir: Automático, Solo WiFi o Solo internet.
 - **Pantalla**: ver en el móvil, casi en directo, la pantalla del ordenador (solo ver). Zoom con dos dedos, pausa, calidad y elegir pantalla. Mientras alguien mira, el ordenador lo dice con un botón «Cortar».
 - **Rutinas**: botones que hacen varios pasos seguidos (por ejemplo, abrir un juego y pulsar «Jugar») y te preguntan en el móvil cuando hace falta. Se crean en la ventana del ordenador; también pueden proponerse solas al abrir un programa (siempre con tu «Sí»).
+- **Pegatinas NFC**: graba un acceso o una rutina en una pegatina y lánzalo acercando el móvil (app de Android).
 
 ## Instalar
 
@@ -99,6 +100,14 @@ En la ventana del ordenador, pestaña **«Accesos» › «Nueva rutina»**: un n
 **Lo que nunca hacen**: escribir órdenes de consola o scripts, borrar, mover o cambiar archivos, tocar el registro, cerrar programas, descargar cosas ni saltarse avisos de seguridad de Windows. Si un programa pide permiso de administrador, el móvil te avisa para que lo aceptes en el ordenador. Las rutinas solo se crean en el ordenador: el móvil las lanza, contesta y puede pararlas.
 
 **Proponérmela al abrir un programa**: en el editor puedes elegir un programa; cuando arranque, los móviles conectados preguntan «Se ha abierto … ¿Quieres que haga la rutina?» (Sí / Ahora no / No volver a preguntar hoy). Nunca se ejecuta sola.
+
+**Rutinas delicadas**: marca la casilla «Rutina delicada» en el editor y, antes de empezar, el móvil preguntará «¿Seguro?», la lances como la lances (botón o pegatina NFC). Sin tu «Sí» no se hace nada.
+
+## Pegatinas NFC
+
+Con la app de Android puedes grabar un acceso o una rutina en una pegatina NFC (NTAG213, NTAG215 o NTAG216) y lanzarla acercando el móvil desbloqueado: en Accesos, **Editar**, toca el botón y pulsa **«Grabar en pegatina NFC»**. Si es una rutina, sus preguntas salen en el móvil como siempre.
+
+La pegatina solo guarda el enlace `panelmovil://ejecutar?id=…` con el número del acceso: ninguna clave. La orden sale del móvil vinculado por la conexión protegida con su clave, como cualquier otra, así que una pegatina en manos de otro móvil no hace nada. Si el móvil no está vinculado o el ordenador no contesta, te avisa y no hace nada. Si tu móvil no tiene NFC o está apagado, te lo dice y te deja copiar el enlace.
 
 ## Seguridad
 
