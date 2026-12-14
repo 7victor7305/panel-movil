@@ -48,7 +48,28 @@
 
   // Pequeña "puerta" para que otras partes de la app (accesos rápidos, música...) hablen con el ordenador.
   const listeners = {};
-  function emit(type, m) { (listeners[type] || []).forEach((fn) => fn(m)); }
+  let alive = []; // quien espera la respuesta de checkAlive()
+  function emit(type, m) {
+    if (type === 'rutinas' && alive.length) { const a = alive; alive = []; a.forEach((fn) => fn()); }
+    (listeners[type] || []).forEach((fn) => fn(m));
+  }
+
+  // ¿Sigue viva la conexión? Tras estar la app en segundo plano, Android puede haberla cortado sin avisar:
+  // la app creería estar conectada y una orden se perdería. Se pregunta algo inofensivo (la lista de rutinas);
+  // si no contesta enseguida, se reconecta ya. Devuelve true si estaba viva.
+  function checkAlive() {
+    return new Promise((resolve) => {
+      if (!authed) return resolve(false);
+      const fn = () => { clearTimeout(t); resolve(true); };
+      const t = setTimeout(() => {
+        alive = alive.filter((x) => x !== fn);
+        resolve(false);
+        if (authed) reconnect();
+      }, far ? 3000 : 1500);
+      alive.push(fn);
+      if (!window.Panel.send({ type: 'rutinas_get' })) { clearTimeout(t); alive = alive.filter((x) => x !== fn); resolve(false); reconnect(); }
+    });
+  }
   const layers = [];
   window.Panel = {
     send(obj) {
@@ -82,6 +103,7 @@
       reconnect();
     },
     reconnect,
+    checkAlive,
     native: NATIVE,
     select, rename, forget, pairFromUrl,
     emitCloud() { emit('cloud', {}); }, // la cuenta o el "en línea" han cambiado (cloud.js)
@@ -425,7 +447,7 @@
     if (current() && !pairing && !far && !probe && (!ws || ws.readyState > 1)) {
       retry = 0;
       connect();
-    }
+    } else if (authed && ws) checkAlive(); // parece abierta, pero puede estar muerta: se comprueba
   });
 
   // Si el móvil entiende el nombre fijo del ordenador ("equipo.local"), la app se pasa a él:

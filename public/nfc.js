@@ -42,9 +42,11 @@
     if (navigator.vibrate) navigator.vibrate(20);
     // Se va a ese ordenador (y conecta) si no es el de ahora o si se estaba en la lista / bienvenida
     if (P.currentId !== cid || ['welcome', 'computers'].includes(P.screen)) P.select(cid);
-    pending = { id, cid, name: c.name, sent: false, timer: setTimeout(giveUp, WAIT_MS) };
-    if (P.connected) return fire();
+    const mine = pending = { id, cid, name: c.name, sent: false, timer: setTimeout(giveUp, WAIT_MS) };
     say(`Conectando con «${c.name}»…`);
+    // Al acercar la pegatina la app suele venir de segundo plano: la conexión puede parecer abierta y estar
+    // muerta. Se comprueba antes de mandar nada (si no contesta, checkAlive reconecta y 'ready' la manda).
+    if (P.connected) return void P.checkAlive().then((ok) => { if (ok && pending === mine) fire(); });
     if (P.link === 'off') P.reconnect();
   }
 

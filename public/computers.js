@@ -472,7 +472,9 @@
       if (launch && url === last) return;
       if (/^panelmovil:\/\/ejecutar/i.test(url)) {
         last = url;
-        return P.runFromLink && P.runFromLink(url);
+        // Con la app cerrada, el aviso puede llegar antes de que cargue nfc.js: entonces se espera a que cargue
+        if (P.runFromLink) return P.runFromLink(url);
+        return window.addEventListener('DOMContentLoaded', () => { if (P.runFromLink) P.runFromLink(url); }, { once: true });
       }
       if (url === last) return;
       last = url;
