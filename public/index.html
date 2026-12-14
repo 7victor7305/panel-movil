@@ -360,6 +360,10 @@
     <div class="sheet__back" id="edBack"></div>
     <form class="sheet__panel" id="edForm" autocomplete="off" novalidate>
       <h2 id="edTitle">Nuevo acceso</h2>
+      <button type="button" class="btn nfc-btn" id="edNfc" hidden>
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8.5a5 5 0 0 1 0 7M9.5 6a9 9 0 0 1 0 12M13 3.5a13 13 0 0 1 0 17"/></svg>
+        Grabar en pegatina NFC
+      </button>
 
       <label class="field">
         <span class="field__label">Nombre</span>
@@ -431,6 +435,26 @@
       <footer class="picker__foot" id="pkFoot" hidden>
         <button class="btn btn--main" id="pkChoose">Elegir esta carpeta</button>
       </footer>
+    </div>
+  </div>
+
+  <!-- Grabar un acceso en una pegatina NFC (solo en la app de Android) -->
+  <div class="sheet" id="nfcSheet" hidden>
+    <div class="sheet__back" id="nfcBack"></div>
+    <div class="sheet__panel nfc" role="dialog" aria-labelledby="nfcTitle">
+      <div class="nfc__ic" id="nfcIc" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8.5a5 5 0 0 1 0 7M9.5 6a9 9 0 0 1 0 12M13 3.5a13 13 0 0 1 0 17"/></svg>
+      </div>
+      <h2 id="nfcTitle">Acerca la pegatina</h2>
+      <p class="nfc__text" id="nfcText"></p>
+      <div class="nfc__link" id="nfcLinkBox" hidden>
+        <code id="nfcLink"></code>
+      </div>
+      <div class="sheet__actions nfc__actions">
+        <button type="button" class="btn btn--main" id="nfcMain" hidden></button>
+        <button type="button" class="btn" id="nfcCopy" hidden>Copiar el enlace</button>
+        <button type="button" class="btn" id="nfcClose">Cancelar</button>
+      </div>
     </div>
   </div>
 

@@ -73,4 +73,101 @@
 
   P.runFromLink = runFromLink;
   P.nfcLink = linkFor;
+
+  // ---------- Grabar un acceso en una pegatina («Grabar en pegatina NFC», en el editor del acceso) ----------
+  const $ = (id) => document.getElementById(id);
+  const sheet = $('nfcSheet');
+  const Nfc = () => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PanelNfc;
+  let item = null, writing = false, mode = null, settingsOpened = false;
+
+  // Lo que se enseña en cada caso: [título, texto, botón principal, ¿ofrecer copiar el enlace?]
+  const VIEW = {
+    wait: ['Acerca la pegatina', 'Pon la pegatina pegada a la parte de atrás del móvil (cerca de la cámara) y no la muevas hasta que vibre.', null, false],
+    ok: ['¡Pegatina grabada!', 'Al acercar el móvil desbloqueado a esta pegatina se hará «%». Si es una rutina, sus preguntas saldrán aquí como siempre.', null, false],
+    no_nfc: ['Este móvil no tiene NFC', 'No puede grabar pegatinas. Puedes copiar el enlace y grabarlo con otro móvil (con una app de NFC, como «registro de URL») o usarlo en un atajo.', null, true],
+    nfc_off: ['El NFC está apagado', 'Enciéndelo en los ajustes del móvil (Ajustes › Conexión y compartir › NFC) y vuelve aquí. También puedes copiar el enlace.', 'Abrir ajustes de NFC', true],
+    io: ['Se ha apartado demasiado pronto', 'No ha dado tiempo a grabarla. Vuelve a acercarla y déjala quieta un par de segundos.', 'Intentar otra vez', false],
+    readonly: ['Esa pegatina está bloqueada', 'Está protegida contra escritura y no se puede grabar. Usa otra pegatina.', 'Probar con otra', false],
+    too_small: ['La pegatina es demasiado pequeña', 'No cabe el enlace. Usa una pegatina NTAG213, NTAG215 o NTAG216.', 'Probar con otra', false],
+    not_ndef: ['Esa pegatina no sirve', 'No es del tipo que se puede grabar (NDEF). Usa una pegatina NTAG213, NTAG215 o NTAG216.', 'Probar con otra', false],
+    fail: ['No se ha podido grabar', 'Algo ha fallado en el NFC del móvil. Inténtalo otra vez.', 'Intentar otra vez', true],
+  };
+
+  function paint(m) {
+    mode = m;
+    const [title, text, main, copy] = VIEW[m];
+    $('nfcTitle').textContent = title;
+    $('nfcText').textContent = text.replace('%', item ? item.name : '');
+    $('nfcIc').className = 'nfc__ic' + (m === 'wait' ? ' is-wait' : m === 'ok' ? ' is-ok' : ' is-bad');
+    $('nfcMain').hidden = !main;
+    if (main) $('nfcMain').textContent = main;
+    $('nfcCopy').hidden = !copy;
+    $('nfcLinkBox').hidden = !copy;
+    $('nfcLink').textContent = item ? linkFor(item.id) : '';
+    $('nfcClose').textContent = m === 'ok' ? 'Vale' : m === 'wait' ? 'Cancelar' : 'Cerrar';
+  }
+
+  async function begin() {
+    const nfc = Nfc();
+    if (!nfc) return paint('no_nfc');
+    let st;
+    try { st = await nfc.status(); } catch { st = { supported: false }; }
+    if (sheet.hidden) return;
+    if (!st.supported) return paint('no_nfc');
+    if (!st.enabled) return paint('nfc_off');
+    paint('wait');
+    writing = true;
+    let r;
+    try { r = await nfc.write({ url: linkFor(item.id) }); } catch { r = { ok: false, error: 'fail' }; }
+    writing = false;
+    if (sheet.hidden || (r && r.error === 'cancelled')) return;
+    if (r && r.ok) {
+      if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
+      return paint('ok');
+    }
+    paint(VIEW[r && r.error] ? r.error : 'fail');
+  }
+
+  function open(it) {
+    if (!it || !ID.test(it.id)) return;
+    item = it;
+    sheet.hidden = false;
+    P.openLayer(close);
+    paint('wait');
+    $('nfcText').textContent = 'Comprobando el NFC…';
+    begin();
+  }
+  function close() {
+    sheet.hidden = true;
+    if (writing) { writing = false; const nfc = Nfc(); if (nfc) nfc.cancel().catch(() => {}); }
+  }
+  $('nfcClose').addEventListener('click', () => P.closeLayer());
+  $('nfcBack').addEventListener('click', () => P.closeLayer());
+  $('nfcMain').addEventListener('click', () => {
+    if (mode === 'nfc_off') {
+      settingsOpened = true;
+      const nfc = Nfc();
+      if (nfc) nfc.openSettings().catch(() => {});
+      return;
+    }
+    begin();
+  });
+  // Al volver de los ajustes con el NFC ya encendido, se empieza solo
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && settingsOpened && !sheet.hidden && mode === 'nfc_off') { settingsOpened = false; begin(); }
+  });
+
+  $('nfcCopy').addEventListener('click', async () => {
+    const text = item ? linkFor(item.id) : '';
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch {
+      const ta = document.createElement('textarea'); // por si el portapapeles moderno no está
+      ta.value = text; document.body.append(ta); ta.select();
+      try { ok = document.execCommand('copy'); } catch { /* nada */ }
+      ta.remove();
+    }
+    say(ok ? 'Enlace copiado.' : 'No se ha podido copiar: mantén pulsado el enlace para seleccionarlo.', ok ? 'ok' : 'bad');
+  });
+
+  P.openNfc = open;
 })();

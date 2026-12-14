@@ -305,6 +305,7 @@
     edUrl.value = draft.type === 'url' ? draft.target : '';
     disarmDelete();
     edDelete.hidden = !item;
+    $('edNfc').hidden = !item || !P.native; // solo los ya guardados, y solo en la app de Android
     syncForm();
     editor.hidden = false;
     editor.querySelector('.sheet__panel').scrollTop = 0;
@@ -395,6 +396,11 @@
     pendingSave = true;
     $('edSave').disabled = true;
     if (!saveItems(list)) { pendingSave = false; $('edSave').disabled = false; edError.textContent = 'Sin conexión con el portátil.'; }
+  });
+
+  $('edNfc').addEventListener('click', () => {
+    const it = items.find((i) => i.id === editingId);
+    if (it && P.openNfc) P.openNfc(it);
   });
 
   // Quitar: hay que tocar dos veces. Solo quita el botón, nunca borra nada del portátil.

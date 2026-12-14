@@ -38,6 +38,13 @@
                 <data android:scheme="panelmovil" android:host="ejecutar" />
             </intent-filter>
 
+            <!-- Lo mismo al acercar una pegatina NFC grabada con ese enlace -->
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="panelmovil" android:host="ejecutar" />
+            </intent-filter>
+
         </activity>
 
         <provider
@@ -57,4 +64,7 @@
     <!-- Cámara en directo para leer el código QR -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Pegatinas NFC: leer y grabar el enlace de un acceso (si el móvil no tiene NFC, la app funciona igual) -->
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
 </manifest>
