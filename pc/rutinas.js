@@ -76,6 +76,7 @@
     $('rtTitle').textContent = r ? 'Editar rutina' : 'Nueva rutina';
     $('rtError').textContent = '';
     $('rtName').value = draft.name;
+    $('rtDanger').checked = !!draft.peligrosa;
     renderTrig();
     $('rtDelete').hidden = !r;
     disarmDelete();
@@ -104,6 +105,7 @@
     $('rtName').value = draft.name;
     render();
   });
+  $('rtDanger').addEventListener('change', () => { if (draft) draft.peligrosa = $('rtDanger').checked; });
   // ---------- «Proponérmela cuando se abra…» ----------
   function renderTrig() {
     const t = draft.trigger;
@@ -143,7 +145,7 @@
   function clean(d) {
     const trig = d.trigger && d.trigger.process ? { trigger: { process: d.trigger.process, label: d.trigger.label || d.trigger.process } } : {};
     return {
-      id: d.id, name: d.name, icon: d.icon, color: d.color, ...trig,
+      id: d.id, name: d.name, icon: d.icon, color: d.color, ...trig, ...(d.peligrosa ? { peligrosa: true } : {}),
       steps: d.steps.map((s) => {
         const o = { ...s };
         if (o.type === 'abrir' && (o.kind !== 'program' || !o.args)) delete o.args;

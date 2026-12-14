@@ -37,6 +37,8 @@
     toastTimer = setTimeout(() => { t.hidden = true; }, kind === 'bad' ? 5500 : 2600);
   }
 
+  P.toast = toast; // también lo usan las pegatinas NFC (nfc.js)
+
   // Botón "Atrás": las capas se gestionan en app.js (compartidas con la música)
   const openLayer = (fn) => P.openLayer(fn);
   const closeLayer = () => P.closeLayer();

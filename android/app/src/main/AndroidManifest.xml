@@ -30,6 +30,14 @@
                 <data android:scheme="panelmovil" android:host="pair" />
             </intent-filter>
 
+            <!-- panelmovil://ejecutar?id=<acceso> lanza ese acceso o rutina en el ordenador (pegatinas NFC) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="panelmovil" android:host="ejecutar" />
+            </intent-filter>
+
         </activity>
 
         <provider
