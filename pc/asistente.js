@@ -1,0 +1,106 @@
+// Ventana del ordenador, pestaña «Asistente»: el mismo chat que el móvil (asis-chat.js) y los ajustes:
+// proveedor, Ollama (abrir, descargar el modelo, sin tarjeta gráfica), clave de Gemini (cifrada; aquí solo «…últimos 4»),
+// probar y límites. Todo pasa por el servidor (lib/asistente.js).
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const chat = window.AsisChat($('aspChat'), { send: PC.send, on: PC.on });
+  let st = null, reqSeq = 0;
+  const busy = {}; // botón → esperando respuesta
+
+  function msg(text, kind) {
+    const m = $('aspMsg');
+    m.textContent = text || '';
+    m.className = 'asp__msg' + (kind ? ' asp__msg--' + kind : '');
+  }
+  function request(type, extra, btn) {
+    const reqId = 'as' + (++reqSeq);
+    if (!PC.send({ type, reqId, ...extra })) { msg('El panel está cerrado.', 'bad'); return; }
+    if (btn) { btn.disabled = true; busy[reqId] = btn; }
+    return reqId;
+  }
+
+  function render() {
+    if (!st) return;
+    const o = st.ollama, g = st.gemini;
+    for (const c of document.querySelectorAll('.asp__card')) c.setAttribute('aria-checked', String(c.dataset.prov === st.provider));
+    $('aspStOllama').textContent = o.ready ? '✓ listo' : `falta algo: ${o.problem}`;
+    $('aspStOllama').className = 'asp__st' + (o.ready ? ' asp__st--ok' : '');
+    $('aspStGemini').textContent = g.ready ? '✓ listo' : `falta algo: ${g.problem}`;
+    $('aspStGemini').className = 'asp__st' + (g.ready ? ' asp__st--ok' : '');
+    $('aspNone').hidden = !st.provider;
+    $('aspOllama').hidden = st.provider !== 'ollama';
+    $('aspGemini').hidden = st.provider !== 'gemini';
+    // Ollama paso a paso
+    $('aspO1').className = o.installed ? 'done' : '';
+    $('aspO2').className = o.running ? 'done' : o.installed ? '' : 'later';
+    $('aspO3').className = o.model ? 'done' : o.running ? '' : 'later';
+    $('aspOpen').hidden = o.running || !o.installed;
+    $('aspPull').hidden = o.model || !o.running || !!o.pulling;
+    $('aspModel').textContent = o.modelName;
+    $('aspSize').textContent = o.size;
+    $('aspNoGpu').checked = !!o.noGpu;
+    $('aspTestO').disabled = !o.ready;
+    pullBar(o.pulling);
+    // Gemini
+    $('aspKeyOk').hidden = !g.hasKey;
+    $('aspLast4').textContent = g.hasKey ? '…' + g.last4 : '';
+    $('aspTestG').disabled = $('aspKeyDel').disabled = !g.hasKey;
+    $('aspGModel').textContent = g.model;
+    if (document.activeElement !== $('aspPerMin')) $('aspPerMin').value = st.perMin;
+    if (document.activeElement !== $('aspMax')) $('aspMax').value = st.maxChars;
+  }
+  function pullBar(p) {
+    $('aspBar').hidden = !p;
+    $('aspBarTxt').textContent = p ? `${p.status} ${p.pct} %${p.total ? ` (${(p.got / 1e9).toFixed(2).replace('.', ',')} de ${(p.total / 1e9).toFixed(2).replace('.', ',')} GB)` : ''}` : '';
+    $('aspBarFill').style.width = p ? p.pct + '%' : '0';
+  }
+
+  PC.on('asis_settings', (m) => { st = m; render(); chat.refresh(); });
+  PC.on('asis_pull', (m) => { if (st) st.ollama.pulling = m.pulling; pullBar(m.pulling); if (!m.pulling) PC.send({ type: 'asis_settings_get' }); });
+  PC.on('asis_result', (m) => {
+    const btn = busy[m.reqId];
+    if (btn) { btn.disabled = false; delete busy[m.reqId]; }
+    if (m.request === 'asis_key' && m.ok) { $('aspKey').value = ''; msg('Clave guardada (cifrada). Pulsa «Probar» para comprobarla.', 'ok'); return; }
+    if (m.request === 'asis_key_remove') { msg('Clave quitada de este ordenador.', 'ok'); return; }
+    if (m.request === 'asis_open_ollama' && m.ok) { msg('Abriendo Ollama…', 'ok'); setTimeout(() => PC.send({ type: 'asis_settings_get' }), 3000); return; }
+    if (m.request === 'asis_limits' && m.ok) { msg('Límites guardados.', 'ok'); return; }
+    if (m.request === 'asis_pull' && m.ok) { msg('Modelo descargado. Ya puedes usar el asistente.', 'ok'); return; }
+    if (m.message) msg(m.message, m.ok ? 'ok' : 'bad');
+  });
+
+  for (const c of document.querySelectorAll('.asp__card')) {
+    c.addEventListener('click', () => { msg(''); request('asis_provider', { id: c.dataset.prov }); });
+  }
+  $('aspNone').addEventListener('click', () => { msg(''); request('asis_provider', { id: null }); });
+  $('aspOpen').addEventListener('click', (e) => request('asis_open_ollama', {}, e.currentTarget));
+  $('aspPull').addEventListener('click', (e) => { msg('Descargando el modelo… puedes seguir usando el ordenador.'); request('asis_pull', {}, e.currentTarget); });
+  $('aspTestO').addEventListener('click', (e) => { msg('Probando… (la primera vez tarda un poco: carga el modelo)'); request('asis_test', { id: 'ollama' }, e.currentTarget); });
+  $('aspTestG').addEventListener('click', (e) => { msg('Probando…'); request('asis_test', { id: 'gemini' }, e.currentTarget); });
+  $('aspNoGpu').addEventListener('change', (e) => request('asis_gpu', { off: e.currentTarget.checked }));
+  $('aspKeyForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const key = $('aspKey').value.trim();
+    if (!key) { msg('Primero pega la clave.', 'bad'); return; }
+    msg('Guardando…');
+    request('asis_key', { key }, e.submitter || null);
+  });
+  let delArmed = 0;
+  $('aspKeyDel').addEventListener('click', (e) => { // dos clics, como «Quitar» en Accesos
+    const b = e.currentTarget;
+    if (Date.now() - delArmed > 4000) { delArmed = Date.now(); b.textContent = '¿Seguro? Pulsa otra vez'; setTimeout(() => { b.textContent = 'Quitar clave'; }, 4000); return; }
+    delArmed = 0;
+    b.textContent = 'Quitar clave';
+    request('asis_key_remove', {}, b);
+  });
+  $('aspLimForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    request('asis_limits', { perMin: Number($('aspPerMin').value), maxChars: Number($('aspMax').value) });
+  });
+
+  // Al abrir la pestaña (y cada 10 s mientras está abierta: por si se abre o se cierra Ollama)
+  const tab = $('tabAsis');
+  const refresh = () => { if (tab.getAttribute('aria-selected') === 'true') PC.send({ type: 'asis_settings_get' }); };
+  tab.addEventListener('click', refresh);
+  setInterval(refresh, 10 * 1000);
+  PC.on('offline', () => { st = null; });
+})();

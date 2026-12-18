@@ -24,6 +24,7 @@ const remote = require('./lib/remote');
 const screenShare = require('./lib/screen');
 const rutinas = require('./lib/rutinas');
 const input = require('./lib/input');
+const asistente = require('./lib/asistente');
 const { PACKAGED, APP_DIR, DATA_DIR, PC_NAME } = require('./lib/paths');
 const { version: VERSION } = require('./package.json');
 
@@ -293,6 +294,18 @@ async function handleAuthed(ws, msg, ip) {
     case 'input_alive':
       return input.handle(ws, msg); // sin respuesta: así va fluido
 
+    // ---------- Asistente de IA: las llamadas al proveedor salen de aquí; el móvil solo pregunta ----------
+    case 'asis_info':
+      return send(ws, { type: 'asis_info', ...(await asistente.info()) });
+    case 'asis_ask':
+      return askAssistant(ws, msg, phoneWho(ws), !ws.remote); // por internet, sin «poco a poco»: ahorra mensajes
+    case 'asis_save':
+      return send(ws, { type: 'asis_saved', propId: String(msg.propId || ''), ...(await asistente.saveProposal(msg.propId, phoneWho(ws))) });
+    case 'asis_no':
+      return asistente.dropProposal(msg.propId, phoneWho(ws));
+    case 'asis_reset':
+      return asistente.reset(ws.deviceId, String(msg.convId || ''));
+
     case 'shortcuts_get':
       return sendShortcuts(ws);
 
@@ -343,6 +356,27 @@ function authorize(ws, device) {
   rutinas.rebind(device.id, ws); // si había lanzado una rutina, sus preguntas le siguen llegando
   for (const p of rutinas.pendingProposals()) send(ws, p); // «se ha abierto X…» pendiente
   pushPc();
+}
+
+// Quién pregunta al asistente (cada uno tiene sus conversaciones y sus propuestas)
+function phoneWho(ws) {
+  const dev = pairing.find(ws.deviceId);
+  return { owner: ws.deviceId, label: `el móvil «${dev ? dev.name : 'Móvil'}»` };
+}
+const PC_WHO = { owner: 'pc', label: 'la ventana del ordenador' };
+
+// Pregunta y contesta. Si stream, el texto va apareciendo poco a poco (asis_delta, como mucho cada 120 ms)
+async function askAssistant(ws, msg, who, stream) {
+  const convId = String(msg.convId || '');
+  let last = 0;
+  const onDelta = stream ? (text) => {
+    const now = Date.now();
+    if (now - last < 120 || !text) return;
+    last = now;
+    send(ws, { type: 'asis_delta', convId, reqId: msg.reqId, text });
+  } : null;
+  const r = await asistente.ask({ convId, text: msg.text, who, onDelta });
+  send(ws, { type: 'asis_reply', convId, reqId: msg.reqId, ...r });
 }
 
 // Quién lanza una rutina (para mandarle sus preguntas y avisos)
@@ -604,6 +638,24 @@ function handlePcShortcuts(ws, msg) {
     rutina_botones: async () => { const r = await rutinas.windowButtons(msg.title); send(ws, { type: 'rutina_botones', reqId, ok: !!r.ok, list: r.list || [], error: r.error }); },
     rutina_foto: async () => { const r = await rutinas.windowPhoto(msg.title); send(ws, { type: 'rutina_foto', reqId, ok: !!r.ok, w: r.w, h: r.h, jpeg: r.jpeg, error: r.error }); },
   });
+  // Asistente (pestaña «Asistente»): el chat del ordenador y sus ajustes. Las claves llegan aquí y no vuelven a salir.
+  const asisResult = (error) => send(ws, { type: 'asis_result', reqId, request: msg.type, ok: !error, message: error || '' });
+  Object.assign(jobs, {
+    asis_info: async () => send(ws, { type: 'asis_info', reqId, ...(await asistente.info()) }),
+    asis_ask: () => askAssistant(ws, msg, PC_WHO, true),
+    asis_save: async () => send(ws, { type: 'asis_saved', reqId, propId: String(msg.propId || ''), ...(await asistente.saveProposal(msg.propId, PC_WHO)) }),
+    asis_no: () => asistente.dropProposal(msg.propId, PC_WHO),
+    asis_reset: () => asistente.reset('pc', String(msg.convId || '')),
+    asis_settings_get: async () => send(ws, { type: 'asis_settings', reqId, ...(await asistente.settingsView()) }),
+    asis_provider: () => asisResult(asistente.setProvider(msg.id === null ? null : String(msg.id || ''))),
+    asis_key: async () => asisResult(await asistente.setGeminiKey(msg.key)),
+    asis_key_remove: () => { asistente.removeGeminiKey(); asisResult(null); },
+    asis_test: async () => send(ws, { type: 'asis_result', reqId, request: msg.type, ...(await asistente.test(String(msg.id || ''))) }),
+    asis_pull: async () => send(ws, { type: 'asis_result', reqId, request: msg.type, ...(await asistente.pullModel()) }),
+    asis_open_ollama: () => send(ws, { type: 'asis_result', reqId, request: msg.type, ...asistente.openOllama() }),
+    asis_limits: () => { asistente.setLimits({ perMin: msg.perMin, maxChars: msg.maxChars }); asisResult(null); },
+    asis_gpu: () => { asistente.setNoGpu(msg.off === true); asisResult(null); },
+  });
   // Cuenta de Supabase (pestaña «Cuenta»): la contraseña solo pasa por aquí, no se guarda
   Object.assign(jobs, {
     cloud_login: async () => send(ws, { type: 'cloud_result', reqId, ...(await cloud.signIn(msg.email, msg.password, false)) }),
@@ -696,6 +748,16 @@ rutinas.on('list', () => {
   for (const c of phones().filter((x) => x.authed)) send(c, { type: 'rutinas', list: rutinas.summary() });
   for (const c of pcWss.clients) send(c, { type: 'rutinas_full', list: rutinas.list, templates: rutinas.templates() });
 });
+
+// Asistente: guarda accesos por el mismo camino que el móvil y la ventana; avisa de los cambios de ajustes
+asistente.attach({ saveShortcuts });
+asistente.on('settings', async () => {
+  const view = await asistente.settingsView();
+  for (const c of pcWss.clients) send(c, { type: 'asis_settings', ...view });
+  const info = await asistente.info();
+  for (const c of phones().filter((x) => x.authed)) send(c, { type: 'asis_info', ...info });
+});
+asistente.on('pull', (pulling) => { for (const c of pcWss.clients) send(c, { type: 'asis_pull', pulling }); });
 
 // Quién está viendo la pantalla: se dice en la ventana y en el icono de la bandeja
 screenShare.on('change', (names) => { pushPc(); tray.setWatching(names); });

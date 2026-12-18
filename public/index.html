@@ -260,8 +260,28 @@
           <svg class="card__go" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
         </button>
       </div>
+      <div class="stop stop--4">
+        <span class="badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M10 3l1.8 5.2L17 10l-5.2 1.8L10 17l-1.8-5.2L3 10l5.2-1.8z"/><path d="M19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9z"/></svg>
+        </span>
+        <button class="card card--on" type="button" id="openAsistente">
+          <span class="card__text"><b>Asistente</b><small>Pídele botones o pregúntale</small></span>
+          <svg class="card__go" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+      </div>
     </nav>
 
+  </main>
+
+  <!-- Asistente de IA: chat (lo piensa el ordenador; aquí solo se pregunta y se confirma) -->
+  <main class="screen screen--asis" id="screenAsistente" hidden>
+    <header class="bar">
+      <button class="bar__back" id="aBack" aria-label="Volver al panel">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+      </button>
+      <h1>Asistente</h1>
+    </header>
+    <div id="aChat"></div>
   </main>
 
 
@@ -569,5 +589,7 @@
   <script src="/keyboard.js"></script>
   <script src="/rutinas.js"></script>
   <script src="/nfc.js"></script>
+  <script src="/asis-chat.js"></script>
+  <script src="/asistente.js"></script>
 </body>
 </html>
