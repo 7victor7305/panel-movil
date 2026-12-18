@@ -364,6 +364,6 @@
     }
   }, 1000);
 
-  P.control = { get on() { return on; }, pointer, end };
+  P.control = { get on() { return on; }, pointer, end, touch }; // touch: el teclado también cuenta como «estoy aquí»
   render();
 })();

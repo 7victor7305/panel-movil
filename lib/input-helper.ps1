@@ -1,4 +1,4 @@
-# Ayudante para CONTROLAR el ordenador desde el móvil (ratón; el teclado llega en el paso B).
+# Ayudante para CONTROLAR el ordenador desde el móvil (ratón y teclado).
 # Lo arranca lib/input.js solo mientras un móvil controla, y lo cierra al acabar. Se ejecuta con el usuario normal,
 # nunca como administrador: por eso Windows no le deja tocar el aviso de permisos (UAC), la pantalla de bloqueo,
 # Ctrl+Alt+Supr ni las ventanas abiertas «como administrador» (protección UIPI). No se intenta saltar nada de eso.
@@ -12,6 +12,8 @@
 # Órdenes por la entrada estándar, una por línea (x, y de 0 a 1 sobre la pantalla n, la misma que se captura):
 #   move n x y | down n x y b | up n x y b | click n x y b | dbl n x y b     (b: l, r o m)
 #   wheel n x y dy dx ctrl      (dy/dx en unidades de rueda: 120 = un "clic"; ctrl 1 = con Ctrl pulsado)
+#   key vk mods n               (vk en hexadecimal; mods: 1 Ctrl, 2 Alt, 4 Mayús, 8 Windows; n veces)
+#   text <base64>               (texto UTF-8: cada carácter como Unicode; \n = Intro, \t = Tab)
 #   frame <nombre en base64> | frame-off | pos | map n x y | quit
 # Respuestas por la salida estándar, una línea JSON: ready, hotkey, cut, local, locked {on}, elevated, pos, map.
 $ErrorActionPreference = 'Stop'
@@ -139,6 +141,43 @@ public static class PanelInput {
     if (dx != 0) list.Add(Mouse(HWHEEL, 0, 0, dx));
     if (ctrl) list.Add(Key(0x11, true));
     Send(list.ToArray());
+  }
+
+  // ---------- Teclado ----------
+  // Teclas que van con la marca «extendida» (flechas, Inicio, Fin, Re Pág, Av Pág, Insert, Supr, Windows)
+  static bool Extended(ushort vk) { return (vk >= 0x21 && vk <= 0x28) || vk == 0x2D || vk == 0x2E || vk == 0x5B; }
+  static INPUT KeyEx(ushort vk, bool up) {
+    var i = Key(vk, up);
+    if (Extended(vk)) i.u.ki.dwFlags |= 0x0001;
+    return i;
+  }
+  // mods: 1 = Ctrl, 2 = Alt, 4 = Mayús, 8 = Windows. n = cuántas veces seguidas (p. ej. varios Retroceso).
+  static void Press(ushort vk, int mods, int n) {
+    var list = new System.Collections.Generic.List<INPUT>();
+    var held = new System.Collections.Generic.List<ushort>();
+    if ((mods & 1) != 0) held.Add(0x11);
+    if ((mods & 2) != 0) held.Add(0x12);
+    if ((mods & 4) != 0) held.Add(0x10);
+    if ((mods & 8) != 0) held.Add(0x5B);
+    foreach (var m in held) list.Add(KeyEx(m, false));
+    for (int k = 0; k < Math.Max(1, n); k++) { list.Add(KeyEx(vk, false)); list.Add(KeyEx(vk, true)); }
+    for (int k = held.Count - 1; k >= 0; k--) list.Add(KeyEx(held[k], true));
+    Send(list.ToArray());
+    CheckElevated();
+  }
+  // Texto tal cual (tildes, ñ, ¿ ¡, emojis…): cada carácter como «Unicode», sin depender de la distribución del teclado.
+  // Intro y tabulador van como teclas de verdad (algunos programas no entienden el carácter suelto).
+  static void Type(string text) {
+    var list = new System.Collections.Generic.List<INPUT>();
+    foreach (char c in text) {
+      if (c == '\n') { list.Add(Key(0x0D, false)); list.Add(Key(0x0D, true)); continue; }
+      if (c == '\t') { list.Add(Key(0x09, false)); list.Add(Key(0x09, true)); continue; }
+      var d = new INPUT { type = 1 }; d.u.ki = new KEYBDINPUT { wScan = c, dwFlags = 0x0004 };
+      var u = new INPUT { type = 1 }; u.u.ki = new KEYBDINPUT { wScan = c, dwFlags = 0x0004 | KEYUP };
+      list.Add(d); list.Add(u);
+    }
+    if (list.Count > 0) Send(list.ToArray());
+    CheckElevated();
   }
 
   // ¿La ventana de delante es «de administrador»? Windows no deja que este ayudante (normal) la toque: se avisa.
@@ -275,6 +314,12 @@ public static class PanelInput {
             break;
           case "wheel":
             if (!lastLocked) Wheel(int.Parse(p[1]), double.Parse(p[2], inv), double.Parse(p[3], inv), int.Parse(p[4]), int.Parse(p[5]), p[6] == "1");
+            break;
+          case "key": // key <vk en hex> <mods> <veces>
+            if (!lastLocked) Press(Convert.ToUInt16(p[1], 16), int.Parse(p[2]), int.Parse(p[3]));
+            break;
+          case "text": // text <base64 UTF-8>
+            if (!lastLocked) Type(Encoding.UTF8.GetString(Convert.FromBase64String(p[1])));
             break;
           case "frame": { var who = Encoding.UTF8.GetString(Convert.FromBase64String(p[1])); Ui(() => ShowFrame(who)); break; }
           case "frame-off": Ui(() => HideFrame()); break;

@@ -285,6 +285,8 @@ async function handleAuthed(ws, msg, ip) {
       return;
     case 'input_mouse':
     case 'input_wheel':
+    case 'input_key':
+    case 'input_text':
       return input.handle(ws, msg); // sin respuesta: así va fluido
 
     case 'shortcuts_get':

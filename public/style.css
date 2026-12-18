@@ -770,3 +770,24 @@ body.has-rt { padding-bottom: 12rem; }
   .screen--pantalla .c-bar { margin: 0 0 .5rem; gap: .4rem; }
   .screen--pantalla .c-tools .btn { min-height: 2.3rem; font-size: .76rem; padding: .25rem .35rem; }
 }
+
+/* «Controlar» › «Teclado» (keyboard.js) */
+.c-kb { background: var(--sol); border-color: var(--sol); color: var(--ink); font-weight: 850; }
+/* La caja que recibe lo escrito: invisible pero «de verdad» (si no, el móvil no abre su teclado) */
+.k-in { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; padding: 0; border: 0; opacity: 0; font-size: 16px; resize: none; z-index: -1; }
+.k-bar { position: fixed; z-index: 45; left: 0; right: 0; display: flex; gap: .3rem; align-items: center; padding: .3rem .4rem;
+  top: calc(var(--vvt, 0px) + var(--vvh, 100dvh) - 3.4rem); height: 3.4rem; background: var(--panel); border-top: 2px solid var(--borde); }
+.k-row { flex: 1; min-width: 0; display: flex; gap: .3rem; overflow-x: auto; scrollbar-width: none; overscroll-behavior: contain; }
+.k-key { flex: none; min-width: 3rem; height: 2.7rem; padding: 0 .7rem; border-radius: .8rem; border: 2px solid var(--borde); background: var(--noche); color: var(--texto); font: inherit; font-weight: 800; font-size: .92rem; white-space: nowrap; }
+.k-mod.is-on { background: var(--sol); border-color: var(--sol); color: var(--ink); }
+.k-sc { border-color: var(--lila); }
+.k-danger { border-color: var(--coral); }
+.k-danger.armed { background: var(--coral); color: var(--ink); }
+.k-hide { min-width: 2.7rem; padding: 0; font-size: 1.3rem; }
+/* Con el teclado abierto: la imagen ocupa lo que queda libre encima de la fila de teclas (vertical y horizontal) */
+body.kb-open .screen--pantalla .s-view.s-view {
+  position: fixed; z-index: 44; left: env(safe-area-inset-left); right: env(safe-area-inset-right); top: calc(var(--vvt, 0px) + env(safe-area-inset-top));
+  width: auto; height: calc(var(--vvh, 100dvh) - 3.4rem - env(safe-area-inset-top)); aspect-ratio: auto; border-radius: 0; border-width: 0 0 0 0;
+}
+body.kb-open .s-view.is-full .s-img { left: 0; top: 0; width: 100%; height: 100%; }
+body.kb-open .c-float, body.kb-open .s-exit, body.kb-open .status { display: none !important; }
