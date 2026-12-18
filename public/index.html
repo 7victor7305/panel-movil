@@ -292,6 +292,7 @@
     <!-- Teclado (keyboard.js): lo que se escribe en esta caja invisible va al ordenador; encima del teclado, teclas especiales -->
     <textarea class="k-in" id="kIn" autocomplete="off" autocapitalize="sentences" autocorrect="on" spellcheck="true" enterkeyhint="enter" aria-label="Escribir en el ordenador"></textarea>
     <div class="k-bar" id="kBar" role="toolbar" aria-label="Teclas especiales" hidden>
+      <button class="k-key k-hide" type="button" id="kHide" aria-label="Quitar el teclado y volver al ratón">Ratón</button>
       <div class="k-row">
         <button class="k-key k-mod" type="button" data-mod="ctrl">Ctrl</button>
         <button class="k-key k-mod" type="button" data-mod="alt">Alt</button>
@@ -326,7 +327,6 @@
         <button class="k-key" type="button" data-key="f9">F9</button><button class="k-key" type="button" data-key="f10">F10</button>
         <button class="k-key" type="button" data-key="f11">F11</button><button class="k-key" type="button" data-key="f12">F12</button>
       </div>
-      <button class="k-key k-hide" type="button" id="kHide" aria-label="Ocultar el teclado">⌄</button>
     </div>
     <!-- En vertical, «s-side» no cambia nada (display: contents); en horizontal es la barra fina de la derecha -->
     <div class="s-side">

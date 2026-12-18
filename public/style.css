@@ -783,7 +783,7 @@ body.has-rt { padding-bottom: 12rem; }
 .k-sc { border-color: var(--lila); }
 .k-danger { border-color: var(--coral); }
 .k-danger.armed { background: var(--coral); color: var(--ink); }
-.k-hide { min-width: 2.7rem; padding: 0; font-size: 1.3rem; }
+.k-hide { border-color: var(--sol); color: var(--sol); }
 /* Con el teclado abierto: la imagen ocupa lo que queda libre encima de la fila de teclas (vertical y horizontal) */
 body.kb-open .screen--pantalla .s-view.s-view {
   position: fixed; z-index: 44; left: env(safe-area-inset-left); right: env(safe-area-inset-right); top: calc(var(--vvt, 0px) + env(safe-area-inset-top));

@@ -24,6 +24,7 @@
   }
   function show() {
     if (!P.control || !P.control.on) return;
+    if (!open) { fullH = vvH(); kbSeen = false; } // alto sin el teclado del móvil
     open = true;
     reset();
     bar.hidden = false;
@@ -51,11 +52,18 @@
   for (const el of [bar, $('sView')]) el.addEventListener('mousedown', (e) => { if (open) e.preventDefault(); });
 
   // Que el teclado no tape la imagen: la imagen se queda en lo que deja libre el teclado, con la fila encima
+  // Si el teclado del móvil se cierra por su cuenta (gesto o botón de atrás), la caja sigue con el foco pero el
+  // teclado ya no está: se vuelve al ratón, igual que con el botón «Ratón».
+  let fullH = 0, kbSeen = false;
+  const vvH = () => (window.visualViewport ? visualViewport.height : innerHeight);
   function layout() {
     const vv = window.visualViewport;
-    const h = vv ? vv.height : innerHeight, top = vv ? vv.offsetTop : 0;
+    const h = vvH(), top = vv ? vv.offsetTop : 0;
     document.documentElement.style.setProperty('--vvh', `${h}px`);
     document.documentElement.style.setProperty('--vvt', `${top}px`);
+    if (!open) return;
+    if (h < fullH * 0.8) kbSeen = true;
+    else if (kbSeen && h > fullH * 0.9) hide();
   }
   if (window.visualViewport) { visualViewport.addEventListener('resize', layout); visualViewport.addEventListener('scroll', layout); }
   window.addEventListener('resize', layout);
