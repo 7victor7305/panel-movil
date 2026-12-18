@@ -26,6 +26,13 @@
       <button class="btn btn--danger" type="button" id="watchingCut">Cortar</button>
     </div>
 
+    <!-- Mientras un móvil CONTROLA el ordenador: siempre a la vista, con «Cortar» -->
+    <div class="watching watching--ctl" id="controlling" role="alert" hidden>
+      <span class="watching__eye" aria-hidden="true"></span>
+      <p><b id="controllingText"></b><span>Puede mover el ratón y hacer clic como si estuviera delante. Cortar también con Ctrl+Alt+Fin.</span></p>
+      <button class="btn btn--danger" type="button" id="controllingCut">Cortar</button>
+    </div>
+
     <!-- Rutina en marcha: siempre a la vista, con «Parar» -->
     <div class="rtb" id="rtBanner" role="status" aria-live="polite" hidden>
       <span class="rtb__ic" aria-hidden="true">▸</span>
@@ -116,6 +123,12 @@
           <span class="cu__switchtext">Permitir ver la pantalla por internet</span>
         </label>
         <p class="cu__foot">Apagado de serie. Por internet se ve a saltos (una imagen cada 1-2 segundos), cifrada como todo lo de fuera de casa, y se corta sola a los 10 minutos si no tocas el móvil.</p>
+        <label class="cu__switch sc-allow sc-allow--ctl">
+          <input type="checkbox" id="controlAllow" role="switch">
+          <span class="cu__track" aria-hidden="true"></span>
+          <span class="cu__switchtext">Permitir controlar este ordenador desde el móvil</span>
+        </label>
+        <p class="cu__foot">Apagado de serie. Con él encendido, los móviles con «Puede controlar» (en la lista de arriba) pueden mover el ratón y hacer clic mientras miran la pantalla, por la WiFi de casa. Verás un marco amarillo alrededor de la pantalla y un cartel con «Cortar»; también corta Ctrl+Alt+Fin. Windows no deja que el móvil toque el aviso de permisos de administrador ni la pantalla de bloqueo.</p>
       </section>
     </main>
 

@@ -76,6 +76,10 @@
       : `Los móviles ${who.map((n) => `«${n}»`).join(' y ')} están viendo tu pantalla`;
     $('screenAllow').checked = state.screenAllowLocal !== false;
     $('screenAllowRemote').checked = state.screenAllowRemote === true;
+    // Quién está controlando el ordenador ahora mismo (el aviso de «ver» se esconde: este ya lo dice todo)
+    $('controlling').hidden = !state.controlling;
+    if (state.controlling) { $('controllingText').textContent = `El móvil «${state.controlling}» está controlando tu ordenador`; $('watching').hidden = true; }
+    $('controlAllow').checked = state.controlAllow === true;
     $('addr').textContent = state.address ? `Dirección en la red: ${state.address}` : '';
 
     const active = !!state.link;
@@ -91,7 +95,7 @@
       setMode(mode);
     } else {
       showResult(!state.address ? 'Este ordenador no está conectado a ninguna red.'
-        : state.lastPaired ? `¡Vinculado! «${state.lastPaired}» ya puede controlar este ordenador.`
+        : state.lastPaired ? `¡Vinculado! «${state.lastPaired}» ya puede usar este ordenador.`
         : expired ? 'El código ha caducado sin usarse. Crea otro cuando quieras.' : '', !!state.lastPaired);
       $('idleText').hidden = !!state.lastPaired;
       $('start').textContent = state.lastPaired ? 'Vincular otro móvil' : 'Vincular móvil';
@@ -154,7 +158,16 @@
         renderDevices();
         devs.querySelector('.armed').focus();
       });
-      li.append(dot, text, btn);
+      // Permiso de este móvil para controlar (apagado de serie; solo vale con el interruptor general encendido)
+      const ctl = document.createElement('label');
+      ctl.className = 'dev__ctl' + (d.canControl ? ' dev__ctl--on' : '');
+      ctl.title = 'Si está marcado (y «Permitir controlar este ordenador» encendido), este móvil puede mover el ratón y hacer clic mientras mira la pantalla';
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = !!d.canControl;
+      box.addEventListener('change', () => send({ type: 'control_device', id: d.id, on: box.checked }));
+      ctl.append(box, document.createTextNode('Puede controlar'));
+      li.append(dot, text, ctl, btn);
       devs.append(li);
     }
   }
@@ -176,6 +189,8 @@
   $('watchingCut').addEventListener('click', () => send({ type: 'screen_cut' }));
   $('screenAllow').addEventListener('change', () => send({ type: 'screen_allow', on: $('screenAllow').checked }));
   $('screenAllowRemote').addEventListener('change', () => send({ type: 'screen_allow_remote', on: $('screenAllowRemote').checked }));
+  $('controlAllow').addEventListener('change', () => send({ type: 'control_allow', on: $('controlAllow').checked }));
+  $('controllingCut').addEventListener('click', () => send({ type: 'control_cut' }));
   // Se conecta cuando ya han cargado todos los guiones, para no perder ningún aviso
   document.addEventListener('DOMContentLoaded', connect);
 })();

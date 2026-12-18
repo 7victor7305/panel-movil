@@ -248,11 +248,14 @@
     img.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
   }
   function resetZoom() { s = 1; tx = 0; ty = 0; apply(); }
+  // En «Controlar», los toques son del ratón del ordenador (public/control.js), no del zoom de «Mirar»
+  const controlling = () => !!(P.control && P.control.on);
   view.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.s-exit')) return;
+    if (e.target.closest('.s-exit, .c-float')) return;
     try { view.setPointerCapture(e.pointerId); } catch { /* ese dedo ya no está */ }
     if (view.classList.contains('is-full')) showControls();
     if (debug) markDot(e.clientX, e.clientY);
+    if (controlling()) return P.control.pointer(e);
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size === 2) {
       const [a, b] = [...pts.values()];
@@ -268,6 +271,7 @@
     }
   });
   view.addEventListener('pointermove', (e) => {
+    if (controlling()) return P.control.pointer(e);
     if (!pts.has(e.pointerId)) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && pts.size >= 2) {
@@ -281,6 +285,7 @@
     }
   });
   const up = (e) => {
+    if (controlling()) { pts.clear(); pinch = null; pan = null; return P.control.pointer(e); }
     pts.delete(e.pointerId);
     if (pts.size < 2) pinch = null;
     if (pts.size === 1) { const [p] = [...pts.values()]; pan = { x: p.x, y: p.y, tx, ty }; }
@@ -314,6 +319,27 @@
     return { x, y };
   }
   P.screenPoint = screenPoint;
+  // Al revés: de un punto del ordenador (0 a 1) a dónde está en la pantalla del móvil (para el puntero del touchpad)
+  P.screenClient = (x, y) => {
+    const nw = img.naturalWidth, nh = img.naturalHeight;
+    if (img.hidden || !nw || !nh) return null;
+    const vr = view.getBoundingClientRect();
+    const bw = img.offsetWidth, bh = img.offsetHeight;
+    const bx = vr.left + view.clientLeft + img.offsetLeft, by = vr.top + view.clientTop + img.offsetTop;
+    const k = Math.min(bw / nw, bh / nh), dw = nw * k, dh = nh * k;
+    const ux = bx + (bw - dw) / 2 + x * dw, uy = by + (bh - dh) / 2 + y * dh;
+    const cx = bx + bw / 2, cy = by + bh / 2;
+    return { x: cx + (ux - cx) * s + tx, y: cy + (uy - cy) * s + ty };
+  };
+  // Zoom de la imagen en el móvil, para el control (pellizcar y seguir al dedo cerca de los bordes)
+  P.screenZoom = {
+    get() { // y el centro de la caja de la imagen en la pantalla del móvil (para acercar alrededor de los dedos)
+      const vr = view.getBoundingClientRect();
+      return { s, tx, ty, cx: vr.left + view.clientLeft + img.offsetLeft + img.offsetWidth / 2, cy: vr.top + view.clientTop + img.offsetTop + img.offsetHeight / 2 };
+    },
+    set(ns, ntx, nty) { s = Math.max(1, Math.min(5, ns)); tx = ntx; ty = nty; apply(); },
+    reset: () => resetZoom(),
+  };
 
   // Modo de prueba (localStorage.screenDebug = '1'): un puntito donde tocas y el punto del ordenador
   let debug = false, dot = false;

@@ -734,3 +734,39 @@ body.has-rt { padding-bottom: 12rem; }
 .nfc__link { margin: 0 0 1.2rem; padding: .8rem; border-radius: 14px; background: var(--panel); border: 2px solid var(--borde); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .nfc__link code { font-size: .9rem; color: var(--texto, #f2f4ff); }
 .nfc__actions { grid-template-columns: 1fr; }
+
+/* «Pantalla» › «Controlar» (control.js): el dedo hace de ratón del ordenador */
+.c-mode { margin: .8rem 0 .2rem; }
+.c-msg { margin: .5rem .2rem 0; font-weight: 800; font-size: .9rem; color: var(--apagado); }
+.c-msg--ok { color: var(--menta); }
+.c-msg--warn { color: var(--sol); }
+.c-msg--bad { color: var(--alerta); }
+.c-bar { display: grid; gap: .5rem; margin-top: .7rem; }
+.c-bar .btn { margin: 0; }
+.c-stop { background: var(--coral); border-color: var(--coral); color: var(--ink); font-weight: 850; }
+.c-tools { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; }
+.c-tools .btn { min-height: 2.7rem; padding: .35rem .6rem; font-size: .9rem; }
+.c-tools .btn.is-on, .c-float .btn.is-on { background: var(--sol); border-color: var(--sol); color: var(--ink); }
+.s-view.is-ctl { border-left-color: var(--coral); cursor: crosshair; }
+/* Mantener pulsado: un círculo que se llena en medio segundo */
+.c-ring { position: absolute; z-index: 3; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; border: 3px solid #fff; pointer-events: none; box-shadow: 0 0 0 2px rgba(10, 16, 48, .6); }
+.c-ring::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--sol); transform: scale(0); opacity: .85; }
+.c-ring.is-run::after { transform: scale(1); transition: transform .5s linear; }
+.c-ring.is-done { border-color: var(--sol); }
+/* Touchpad: dónde está el puntero */
+.c-ptr { position: absolute; z-index: 3; width: 0; height: 0; pointer-events: none; }
+.c-ptr::before { content: ""; position: absolute; left: -2px; top: -2px; border-style: solid; border-width: 0 0 22px 14px; border-color: transparent transparent transparent var(--sol); transform: skewY(20deg); filter: drop-shadow(0 0 2px #000); }
+/* A pantalla completa: botones flotantes (solo mientras se controla) */
+.c-float { display: none; }
+.s-view.is-full.is-ctl .c-float {
+  display: flex; gap: .4rem; position: absolute; z-index: 2; left: 50%; transform: translateX(-50%);
+  bottom: calc(.5rem + env(safe-area-inset-bottom));
+}
+.c-float .btn { margin: 0; width: auto; min-height: 2.6rem; padding: .3rem .9rem; font-size: .85rem; background: rgba(10, 16, 48, .85); }
+.c-float .c-float__stop { background: var(--coral); border-color: var(--coral); color: var(--ink); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .screen--pantalla .c-mode { margin: 0 0 .3rem; }
+  .screen--pantalla .c-msg { font-size: .78rem; margin-top: 0; margin-bottom: .3rem; }
+  .screen--pantalla .c-bar { margin: 0 0 .5rem; gap: .4rem; }
+  .screen--pantalla .c-tools .btn { min-height: 2.3rem; font-size: .76rem; padding: .25rem .35rem; }
+}

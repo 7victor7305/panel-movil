@@ -271,3 +271,12 @@
 
 /* Los avisos arriba, para no tapar los botones */
 .toast { top: 1rem; bottom: auto; }
+
+/* Controlar el ordenador desde el móvil */
+.watching--ctl { border-color: var(--sol); }
+.watching--ctl .watching__eye { background: var(--sol); }
+.sc-allow--ctl { margin-top: 1.2rem; padding-top: 1rem; border-top: 2px solid var(--borde); }
+.sc-allow--ctl input:checked + .cu__track { background: var(--sol); border-color: var(--sol); }
+.dev__ctl { flex: none; display: flex; align-items: center; gap: .5rem; cursor: pointer; font-weight: 800; font-size: .88rem; color: var(--apagado); white-space: nowrap; }
+.dev__ctl input { width: 1.25rem; height: 1.25rem; accent-color: var(--sol); cursor: pointer; }
+.dev__ctl--on { color: var(--sol); }

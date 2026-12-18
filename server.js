@@ -23,6 +23,7 @@ const cloud = require('./lib/cloud');
 const remote = require('./lib/remote');
 const screenShare = require('./lib/screen');
 const rutinas = require('./lib/rutinas');
+const input = require('./lib/input');
 const { PACKAGED, APP_DIR, DATA_DIR, PC_NAME } = require('./lib/paths');
 const { version: VERSION } = require('./package.json');
 
@@ -272,6 +273,20 @@ async function handleAuthed(ws, msg, ip) {
     case 'screen_unsub':
       return screenShare.remove(ws);
 
+    // ---------- Controlar el ordenador (solo mientras se mira; permisos en lib/input.js) ----------
+    case 'input_start': {
+      const dev = pairing.find(ws.deviceId);
+      if (!screenShare.isViewer(ws)) return send(ws, { type: 'input_state', active: false, message: 'Para controlar, primero tiene que verse la pantalla.' });
+      const r = input.start(ws, { name: dev ? dev.name : 'Móvil', deviceId: ws.deviceId });
+      return send(ws, { type: 'input_state', active: r.ok, message: r.message || '' });
+    }
+    case 'input_stop':
+      input.stop(ws, 'lo ha dejado el móvil');
+      return;
+    case 'input_mouse':
+    case 'input_wheel':
+      return input.handle(ws, msg); // sin respuesta: así va fluido
+
     case 'shortcuts_get':
       return sendShortcuts(ws);
 
@@ -494,12 +509,14 @@ async function pcState() {
     qr: url ? await QRCode.toString(url, { type: 'svg', margin: 2, errorCorrectionLevel: 'M' }) : null,
     apk: !!apkPath(),
     expiresIn: code ? code.expiresAt - Date.now() : 0,
-    devices: pairing.devices.map((d) => ({ ...d, online: online.has(d.id) || away.has(d.id), remote: away.has(d.id) })),
+    devices: pairing.devices.map((d) => ({ ...d, online: online.has(d.id) || away.has(d.id), remote: away.has(d.id), canControl: input.canControl(d.id) })),
     addressChanged,
     lastPaired,
     screenWatching: screenShare.watching,   // nombres de los móviles que están viendo la pantalla ahora
     screenAllowLocal: screenShare.allowLocal,
     screenAllowRemote: screenShare.allowRemote,
+    controlAllow: input.allow,               // «Permitir controlar este ordenador desde el móvil»
+    controlling: input.controlling,          // nombre del móvil que controla ahora (o null)
   };
 }
 
@@ -604,12 +621,22 @@ pcWss.on('connection', (ws) => {
     if (msg.type === 'new_code') freshCode();
     else if (msg.type === 'cancel_code') { pairing.cancelCode(); lastPaired = null; }
     else if (msg.type === 'dismiss_change') addressChanged = false;
-    else if (msg.type === 'screen_cut') screenShare.cutAll();
+    else if (msg.type === 'screen_cut') { input.stopAll('cortado desde la ventana del ordenador', 'Se ha cortado desde el ordenador.'); screenShare.cutAll(); }
+    else if (msg.type === 'control_cut') input.stopAll('cortado desde la ventana del ordenador', 'Se ha cortado desde el ordenador.');
+    else if (msg.type === 'control_allow') input.setAllow(msg.on === true);
+    else if (msg.type === 'control_device' && pairing.find(String(msg.id))) input.setDevice(String(msg.id), msg.on === true);
+    else if (msg.type === 'input_test_ask' && process.env.PANEL_INPUT_TEST) { // solo pruebas: dónde está el puntero / qué píxel
+      if (msg.line === 'stats') send(ws, { type: 'input_test_answer', reqId: msg.reqId, r: input.stats });
+      else if (msg.line === 'fakelocal') { input.testTell('fakelocal'); send(ws, { type: 'input_test_answer', reqId: msg.reqId, r: true }); }
+      else if (/^(pos|map \d \d(\.\d+)? \d(\.\d+)?)$/.test(String(msg.line))) input.testAsk(msg.line).then((r) => send(ws, { type: 'input_test_answer', reqId: msg.reqId, r }));
+      return;
+    }
     else if (msg.type === 'screen_allow') screenShare.setAllowLocal(msg.on === true);
     else if (msg.type === 'screen_allow_remote') screenShare.setAllowRemote(msg.on === true);
     else if (msg.type === 'unlink') {
       const far = remoteClients.get(String(msg.id));
       if (far) { send(far, { type: 'auth_fail', reason: 'unpaired' }); dropRemote(far.deviceId); }
+      input.forgetDevice(String(msg.id)); // pierde el permiso de controlar (y si controlaba, se acaba ya)
       pairing.remove(String(msg.id));
       for (const c of wss.clients) {
         if (c.deviceId === msg.id) {
@@ -646,6 +673,12 @@ rutinas.on('list', () => {
 
 // Quién está viendo la pantalla: se dice en la ventana y en el icono de la bandeja
 screenShare.on('change', (names) => { pushPc(); tray.setWatching(names); });
+// Controlar: solo mientras se mira. Si ese móvil deja de mirar (sale, bloquea, se corta, desvincula), se acaba.
+screenShare.on('removed', (ws, why) => input.stop(ws, why ? `ha dejado de ver la pantalla: ${why}` : 'ha dejado de ver la pantalla'));
+input.attach({ screenOf: (ws) => screenShare.screenOf(ws), nudge: (ws) => screenShare.nudge(ws), send });
+input.on('change', (name) => { pushPc(); tray.setControlling(name); });
+// Ctrl+Alt+Fin en el ordenador: fuera el control y la vista de todos
+input.on('cut-all', () => { input.stopAll('Ctrl+Alt+Fin en el ordenador', 'Se ha cortado desde el ordenador.'); screenShare.cutAll(); });
 
 // ¿Ha cambiado la dirección (otra WiFi, router reiniciado...)?
 async function checkAddress() {
@@ -686,7 +719,7 @@ async function start() {
     console.log(`  Si no aparece, abre en este ordenador:  http://localhost:${PORT}/pc/`);
     console.log('\n  Para pararlo: icono de la bandeja (junto al reloj) > Salir, o Ctrl + C\n');
     if (!BACKGROUND) openWindow();
-    tray.start({ open: openWindow, quit: () => cloud.shutdown().finally(() => process.exit(0)), cut: () => screenShare.cutAll() }, { hello: PACKAGED && !BACKGROUND });
+    tray.start({ open: openWindow, quit: () => cloud.shutdown().finally(() => process.exit(0)), cut: () => { input.stopAll('cortado desde la bandeja', 'Se ha cortado desde el ordenador.'); screenShare.cutAll(); } }, { hello: PACKAGED && !BACKGROUND });
     // Conexión desde fuera de casa: si está apagada o no hay sesión, no se conecta a nada
     cloud.start({ computerId: pairing.computerId, version: VERSION })
       .catch((err) => console.error('  ! Aviso de la conexión remota:', err && err.message));

@@ -279,9 +279,37 @@
       </button>
       <span class="s-dot" id="sDot" aria-hidden="true" hidden></span>
       <span class="s-dotinfo" id="sDotInfo" aria-hidden="true" hidden></span>
+      <!-- Controlar: círculo de «mantener pulsado», puntero del touchpad y botones a pantalla completa -->
+      <span class="c-ring" id="cRing" aria-hidden="true" hidden></span>
+      <span class="c-ptr" id="cPtr" aria-hidden="true" hidden></span>
+      <div class="c-float" id="cFloat" hidden>
+        <button class="btn c-float__stop" type="button" id="cFloatStop">Dejar de controlar</button>
+        <button class="btn" type="button" id="cFloatMode">Touchpad</button>
+        <button class="btn" type="button" id="cFloatRight" aria-pressed="false">Clic derecho</button>
+      </div>
     </div>
     <!-- En vertical, «s-side» no cambia nada (display: contents); en horizontal es la barra fina de la derecha -->
     <div class="s-side">
+    <div class="seg c-mode" id="cMode" role="radiogroup" aria-label="Mirar o controlar">
+      <button class="seg__btn is-on" type="button" role="radio" aria-checked="true" data-m="look">Mirar</button>
+      <button class="seg__btn" type="button" role="radio" aria-checked="false" data-m="control">Controlar</button>
+    </div>
+    <p class="c-msg" id="cMsg" role="status" hidden></p>
+    <div class="s-ask" id="cAsk" role="alert" hidden>
+      <p id="cAskText">¿Sigues controlando?</p>
+      <button class="btn btn--main" type="button" id="cAskGo">Sí, sigo</button>
+    </div>
+    <div class="c-bar" id="cBar" hidden>
+      <button class="btn c-stop" type="button" id="cStop">Dejar de controlar</button>
+      <div class="c-tools">
+        <button class="btn" type="button" id="cTouch" aria-pressed="false" title="Toque directo: el puntero va donde tocas. Touchpad: el dedo mueve el puntero">Touchpad</button>
+        <button class="btn" type="button" id="cRight" aria-pressed="false" title="El siguiente toque será clic derecho">Clic derecho</button>
+        <button class="btn" type="button" id="cWheelUp" aria-label="Rueda hacia arriba">Rueda ↑</button>
+        <button class="btn" type="button" id="cWheelDown" aria-label="Rueda hacia abajo">Rueda ↓</button>
+        <button class="btn" type="button" id="cZoomIn" title="Ctrl + rueda: agrandar en el ordenador">Zoom ordenador +</button>
+        <button class="btn" type="button" id="cZoomOut" title="Ctrl + rueda: achicar en el ordenador">Zoom ordenador −</button>
+      </div>
+    </div>
     <p class="s-net" id="sNet" hidden>Por internet se ve <b>a saltos</b> (una imagen cada 1-2 segundos). En casa, por la WiFi, va casi en directo.</p>
     <div class="s-ask" id="sAsk" role="alert" hidden>
       <p id="sAskText">¿Sigues mirando?</p>
@@ -305,7 +333,7 @@
       <div class="seg" id="sScreens" role="group" aria-labelledby="sScreensLabel"></div>
     </div>
     <label class="s-check" id="sRotateBox" hidden><input type="checkbox" id="sRotate" checked> <span>Girar a horizontal al entrar en pantalla completa</span></label>
-    <p class="s-note">Solo se ve: desde aquí no se mueve el ratón ni se pulsa nada. Dos dedos para acercar, doble toque para volver.</p>
+    <p class="s-note" id="sNote">Solo se ve: desde aquí no se mueve el ratón ni se pulsa nada. Dos dedos para acercar, doble toque para volver.</p>
     </div>
   </main>
 
@@ -477,6 +505,7 @@
   <script src="/shortcuts.js"></script>
   <script src="/music.js"></script>
   <script src="/screen.js"></script>
+  <script src="/control.js"></script>
   <script src="/rutinas.js"></script>
   <script src="/nfc.js"></script>
 </body>

@@ -71,6 +71,18 @@ $inbox.add_Tick({
     } elseif ($line -eq 'watch-end') {
       $tray.Text = "$name - en marcha"
       $cut.Visible = $false
+    } elseif ($line.StartsWith('control ')) {
+      # Un móvil CONTROLA el ordenador: aviso y «Cortar» (que corta también la vista)
+      $who = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($line.Substring(8)))
+      $tip = "$name - $who controla el ordenador"
+      if ($tip.Length -gt 63) { $tip = $tip.Substring(0, 63) }
+      $tray.Text = $tip
+      $cut.Text = "Cortar: dejar de compartir y de controlar"
+      $cut.Visible = $true
+      $tray.ShowBalloonTip(6000, $name, "El m${o}vil $who est${([char]0xE1)} controlando el ordenador. Para cortarlo: Ctrl+Alt+Fin, o clic derecho en este icono > Cortar.", [System.Windows.Forms.ToolTipIcon]::Warning)
+    } elseif ($line -eq 'control-end') {
+      $cut.Text = "Cortar: dejar de compartir la pantalla"
+      if ($tray.Text -like '*controla*') { $tray.Text = "$name - en marcha"; $cut.Visible = $false }
     }
     $script:pending = $stdin.ReadLineAsync()
   }
