@@ -738,6 +738,9 @@ body.has-rt { padding-bottom: 12rem; }
 /* «Pantalla» › «Controlar» (control.js): el dedo hace de ratón del ordenador */
 .c-mode { margin: .8rem 0 .2rem; }
 .c-msg { margin: .5rem .2rem 0; font-weight: 800; font-size: .9rem; color: var(--apagado); }
+.c-net { border-color: var(--sol); color: var(--texto); }
+.pin-sheet { z-index: 60; } /* por encima de la imagen a pantalla completa */
+.pin-in { text-align: center; letter-spacing: .5em; font-size: 1.6rem !important; }
 .c-msg--ok { color: var(--menta); }
 .c-msg--warn { color: var(--sol); }
 .c-msg--bad { color: var(--alerta); }

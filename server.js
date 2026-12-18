@@ -277,16 +277,20 @@ async function handleAuthed(ws, msg, ip) {
     case 'input_start': {
       const dev = pairing.find(ws.deviceId);
       if (!screenShare.isViewer(ws)) return send(ws, { type: 'input_state', active: false, message: 'Para controlar, primero tiene que verse la pantalla.' });
-      const r = input.start(ws, { name: dev ? dev.name : 'Móvil', deviceId: ws.deviceId });
-      return send(ws, { type: 'input_state', active: r.ok, message: r.message || '' });
+      // Con PIN: la primera vez contesta con un reto (pin); el móvil vuelve con { challenge, proof }
+      const proof = typeof msg.proof === 'string' ? { challenge: msg.challenge, proof: msg.proof } : null;
+      const r = await input.start(ws, { name: dev ? dev.name : 'Móvil', deviceId: ws.deviceId }, proof);
+      if (r.ok && !screenShare.isViewer(ws)) { input.stop(ws, 'ha dejado de ver la pantalla'); return; } // se fue mientras
+      return send(ws, { type: 'input_state', active: r.ok, message: r.message || '', ...(r.pin ? { pin: r.pin } : {}) });
     }
     case 'input_stop':
-      input.stop(ws, 'lo ha dejado el móvil');
+      input.stop(ws, 'lo ha dejado el móvil', '', false, true);
       return;
     case 'input_mouse':
     case 'input_wheel':
     case 'input_key':
     case 'input_text':
+    case 'input_alive':
       return input.handle(ws, msg); // sin respuesta: así va fluido
 
     case 'shortcuts_get':
@@ -429,6 +433,7 @@ function handlePhone(ws, msg, from) {
 const remoteClients = new Map(); // deviceId → cliente
 const REMOTE_IDLE_MS = 75 * 1000; // el móvil avisa cada 30 s; si calla más, se da por ido
 const REMOTE_MAX = 240 * 1024;   // Supabase (plan gratis) no deja pasar mensajes de más de 256 KB
+let staleInputs = 0;             // órdenes de control llegadas tarde y tiradas (para las pruebas)
 
 const phones = () => [...wss.clients, ...remoteClients.values()];
 
@@ -475,13 +480,15 @@ cloud.on('cmd', (envelope) => {
     cloud.sendToPhones(remote.seal(r.device, { type: 'remote_clock', now: Date.now() }));
     return;
   }
+  if (r.stale) { staleInputs++; return; } // orden de control con más de 30 s: ya no toca (lib/remote.js)
   const { device, msg } = r;
   const isNew = !remoteClients.has(device.id);
   const rc = remoteClient(device);
   if (msg.type === 'hello') {
     if (isNew) console.log(`  ✔ Móvil conectado por internet: ${device.name}`);
     pairing.seen(device.id);
-    send(rc, { type: 'auth_ok', host: PC_NAME, address: ip ? `${ip}:${PORT}` : null, remote: true });
+    // now: la hora del ordenador, para que el móvil se ajuste (las órdenes de control caducan a los 30 s)
+    send(rc, { type: 'auth_ok', host: PC_NAME, address: ip ? `${ip}:${PORT}` : null, remote: true, now: Date.now() });
     send(rc, rutinas.state());
     rutinas.rebind(device.id, rc);
     pushPc();
@@ -519,6 +526,12 @@ async function pcState() {
     screenAllowRemote: screenShare.allowRemote,
     controlAllow: input.allow,               // «Permitir controlar este ordenador desde el móvil»
     controlling: input.controlling,          // nombre del móvil que controla ahora (o null)
+    controllingRemote: input.controllingRemote,
+    controlRemote: input.remote,             // «Permitir controlar desde fuera de casa»
+    controlPin: input.hasPin,
+    controlPinLocal: input.pinLocal,
+    controlLocks: input.locks.map((l) => { const d = pairing.find(l.id); return { id: l.id, name: d ? d.name : 'Móvil', until: l.until }; }),
+    controlLastRemote: input.lastRemote,     // { name, at, ms } del último control desde fuera
   };
 }
 
@@ -627,14 +640,25 @@ pcWss.on('connection', (ws) => {
     else if (msg.type === 'control_cut') input.stopAll('cortado desde la ventana del ordenador', 'Se ha cortado desde el ordenador.');
     else if (msg.type === 'control_allow') input.setAllow(msg.on === true);
     else if (msg.type === 'control_device' && pairing.find(String(msg.id))) input.setDevice(String(msg.id), msg.on === true);
+    // Desde fuera de casa: interruptor, PIN (llega aquí desde la propia ventana del ordenador, nunca del móvil)
+    else if (msg.type === 'control_remote') { const error = input.setRemote(msg.on === true); send(ws, { type: 'control_result', reqId: msg.reqId, ok: !error, message: error || '' }); }
+    else if (msg.type === 'control_pin_local') input.setPinLocal(msg.on === true);
+    else if (msg.type === 'control_unlock') input.unlock(String(msg.id));
+    else if (msg.type === 'control_pin') {
+      input.setPin(msg.pin === null ? null : String(msg.pin || '')).then((error) => {
+        send(ws, { type: 'control_result', reqId: msg.reqId, ok: !error, message: error || '' });
+        pushPc();
+      });
+      return;
+    }
     else if (msg.type === 'input_test_ask' && process.env.PANEL_INPUT_TEST) { // solo pruebas: dónde está el puntero / qué píxel
-      if (msg.line === 'stats') send(ws, { type: 'input_test_answer', reqId: msg.reqId, r: input.stats });
+      if (msg.line === 'stats') send(ws, { type: 'input_test_answer', reqId: msg.reqId, r: { ...input.stats, stale: staleInputs } });
       else if (msg.line === 'fakelocal') { input.testTell('fakelocal'); send(ws, { type: 'input_test_answer', reqId: msg.reqId, r: true }); }
       else if (/^(pos|map \d \d(\.\d+)? \d(\.\d+)?)$/.test(String(msg.line))) input.testAsk(msg.line).then((r) => send(ws, { type: 'input_test_answer', reqId: msg.reqId, r }));
       return;
     }
     else if (msg.type === 'screen_allow') screenShare.setAllowLocal(msg.on === true);
-    else if (msg.type === 'screen_allow_remote') screenShare.setAllowRemote(msg.on === true);
+    else if (msg.type === 'screen_allow_remote') { screenShare.setAllowRemote(msg.on === true); if (msg.on !== true) input.remoteViewOff(); }
     else if (msg.type === 'unlink') {
       const far = remoteClients.get(String(msg.id));
       if (far) { send(far, { type: 'auth_fail', reason: 'unpaired' }); dropRemote(far.deviceId); }
@@ -677,7 +701,7 @@ rutinas.on('list', () => {
 screenShare.on('change', (names) => { pushPc(); tray.setWatching(names); });
 // Controlar: solo mientras se mira. Si ese móvil deja de mirar (sale, bloquea, se corta, desvincula), se acaba.
 screenShare.on('removed', (ws, why) => input.stop(ws, why ? `ha dejado de ver la pantalla: ${why}` : 'ha dejado de ver la pantalla'));
-input.attach({ screenOf: (ws) => screenShare.screenOf(ws), nudge: (ws) => screenShare.nudge(ws), send });
+input.attach({ screenOf: (ws) => screenShare.screenOf(ws), nudge: (ws) => screenShare.nudge(ws), send, remoteView: () => screenShare.allowRemote });
 input.on('change', (name) => { pushPc(); tray.setControlling(name); });
 // Ctrl+Alt+Fin en el ordenador: fuera el control y la vista de todos
 input.on('cut-all', () => { input.stopAll('Ctrl+Alt+Fin en el ordenador', 'Se ha cortado desde el ordenador.'); screenShare.cutAll(); });

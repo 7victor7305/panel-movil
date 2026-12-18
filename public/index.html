@@ -171,6 +171,24 @@
     </form>
   </div>
 
+  <!-- PIN de control (control.js): se pide cada vez que se empieza a controlar y no se guarda -->
+  <div class="sheet pin-sheet" id="pinSheet" hidden>
+    <div class="sheet__back" id="pinBack"></div>
+    <form class="sheet__panel" id="pinForm" autocomplete="off" novalidate role="dialog" aria-modal="true" aria-labelledby="pinTitle">
+      <h2 id="pinTitle">PIN de control</h2>
+      <p class="acct__text" id="pinLead">Escribe el PIN de 6 cifras que pusiste en el ordenador. No se guarda en el móvil.</p>
+      <label class="field">
+        <span class="field__label">PIN</span>
+        <input id="pinIn" class="pin-in" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="6" placeholder="••••••" enterkeyhint="go">
+      </label>
+      <p class="form__error" id="pinError" role="alert"></p>
+      <div class="sheet__actions">
+        <button type="submit" class="btn btn--main" id="pinGo">Controlar</button>
+        <button type="button" class="btn" id="pinCancel">Cancelar</button>
+      </div>
+    </form>
+  </div>
+
   <!-- Lector de QR con la cámara en directo (en la app de Android) -->
   <div class="scan" id="qrScanner" hidden>
     <video class="scan__video" id="qrVideo" playsinline muted></video>
@@ -335,6 +353,7 @@
       <button class="seg__btn" type="button" role="radio" aria-checked="false" data-m="control">Controlar</button>
     </div>
     <p class="c-msg" id="cMsg" role="status" hidden></p>
+    <p class="s-net c-net" id="cNet" hidden>Por internet el control va <b>a saltos</b>: toca, espera a ver el cambio y sigue.</p>
     <div class="s-ask" id="cAsk" role="alert" hidden>
       <p id="cAskText">¿Sigues controlando?</p>
       <button class="btn btn--main" type="button" id="cAskGo">Sí, sigo</button>

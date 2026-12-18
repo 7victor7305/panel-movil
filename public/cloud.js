@@ -374,7 +374,11 @@
           if (me.retry) { const r = me.retry; me.retry = null; me.send(r); }
           return;
         }
-        if (m.type === 'auth_ok') me.ready = true;
+        if (m.type === 'auth_ok') {
+          me.ready = true;
+          // La hora del ordenador: las órdenes de control caducan a los 30 s, así que se ajusta si difiere más de 3 s
+          if (Number.isFinite(m.now) && Math.abs(m.now - (Date.now() + clockOffset)) > 3000) clockOffset = m.now - Date.now();
+        }
         if (m.type === 'pong') return;
         handlers.onMessage(m);
       },

@@ -129,6 +129,31 @@
           <span class="cu__switchtext">Permitir controlar este ordenador desde el móvil</span>
         </label>
         <p class="cu__foot">Apagado de serie. Con él encendido, los móviles con «Puede controlar» (en la lista de arriba) pueden mover el ratón y hacer clic mientras miran la pantalla, por la WiFi de casa. Verás un marco amarillo alrededor de la pantalla y un cartel con «Cortar»; también corta Ctrl+Alt+Fin. Windows no deja que el móvil toque el aviso de permisos de administrador ni la pantalla de bloqueo.</p>
+
+        <!-- Controlar desde fuera de casa: interruptor aparte + PIN -->
+        <div class="ctl-net">
+          <div class="ctl-pin">
+            <span class="cu__label">PIN de control</span>
+            <p class="ctl-pin__state" id="pinState"></p>
+            <form class="ctl-pin__row" id="pinForm" autocomplete="off" novalidate>
+              <input id="pinNew" class="ctl-pin__in" type="password" inputmode="numeric" maxlength="6" placeholder="6 cifras" aria-label="PIN nuevo de 6 cifras">
+              <button type="submit" class="btn btn--main" id="pinSave">Guardar PIN</button>
+              <button type="button" class="btn" id="pinRemove" hidden>Quitar PIN</button>
+            </form>
+            <p class="ctl-pin__msg" id="pinMsg" role="status"></p>
+            <label class="dev__ctl ctl-pin__local">
+              <input type="checkbox" id="controlPinLocal">Pedir el PIN también por la WiFi de casa
+            </label>
+          </div>
+          <label class="cu__switch sc-allow--ctl ctl-net__switch">
+            <input type="checkbox" id="controlRemote" role="switch">
+            <span class="cu__track" aria-hidden="true"></span>
+            <span class="cu__switchtext">Permitir controlar desde fuera de casa</span>
+          </label>
+          <p class="cu__foot" id="controlRemoteFoot"></p>
+          <div class="ctl-locks" id="ctlLocks" role="alert"></div>
+          <p class="ctl-last" id="ctlLast"></p>
+        </div>
       </section>
     </main>
 

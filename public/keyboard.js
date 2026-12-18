@@ -33,6 +33,7 @@
     layout();
   }
   function hide() {
+    flushQueue(); // lo que quedaba por mandar, sale
     open = false;
     ta.blur();
     bar.hidden = true;
@@ -70,7 +71,39 @@
 
   // ---------- Mandar ----------
   const send = (m) => (P.control && P.control.on ? P.send(m) : false);
+  // Por internet (cada mensaje cuenta en el cupo de Supabase) lo escrito no va letra a letra: se junta y se manda
+  // al acabar una palabra (espacio, Intro) o a los 500 ms. Si se borra lo que aún no ha salido, ni se manda.
+  const far = () => !!P.remote;
+  let queue = [], qTimer = null;
+  function queueOp(op) { // { bs: n } o { text: s }
+    let last = queue[queue.length - 1];
+    if (op.bs) {
+      while (op.bs > 0 && last && last.text) { // borrar lo que aún está en la cola
+        const parts = seg ? [...seg.segment(last.text)].map((x) => x.segment) : [...last.text];
+        const drop = Math.min(op.bs, parts.length);
+        last.text = parts.slice(0, parts.length - drop).join('');
+        op.bs -= drop;
+        if (!last.text) { queue.pop(); last = queue[queue.length - 1]; }
+      }
+      if (op.bs > 0) { if (last && last.bs) last.bs += op.bs; else queue.push(op); }
+    } else if (op.text) {
+      if (last && last.text) last.text += op.text; else queue.push(op);
+      if (/\s$/.test(op.text)) return flushQueue(); // acaba una palabra (espacio, Intro, tabulador)
+    }
+    if (!qTimer && queue.length) qTimer = setTimeout(flushQueue, 500);
+  }
+  function flushQueue() {
+    clearTimeout(qTimer);
+    qTimer = null;
+    const q = queue;
+    queue = [];
+    for (const op of q) {
+      if (op.bs) for (let left = op.bs; left > 0; left -= 50) send({ type: 'input_key', key: 'backspace', ...(Math.min(50, left) > 1 ? { n: Math.min(50, left) } : {}) });
+      else for (let i = 0; i < op.text.length; i += 400) send({ type: 'input_text', text: op.text.slice(i, i + 400) });
+    }
+  }
   function key(name, n) {
+    flushQueue(); // lo escrito antes va primero
     const ms = [...mods];
     send({ type: 'input_key', key: name, ...(ms.length ? { mods: ms } : {}), ...(n > 1 ? { n } : {}) });
     if (ms.length) clearMods();
@@ -78,6 +111,8 @@
   }
   function text(s) {
     if (!s) return;
+    if (far() && !mods.size) { queueOp({ text: s }); return touch(); }
+    flushQueue();
     if (mods.size) { // con Ctrl/Alt/Win encendidas: cada letra o número es un atajo (Ctrl+C…); lo demás, texto
       const ms = [...mods];
       for (const ch of s) {
@@ -110,8 +145,11 @@
     }
     const del = letters(prev.slice(i)), add = now.slice(i);
     prev = now;
-    if (del > 0) key('backspace', Math.min(del, 50));
-    if (del > 50) for (let k = 50; k < del; k += 50) key('backspace', Math.min(50, del - k));
+    if (del > 0 && far() && !mods.size) { queueOp({ bs: del }); touch(); }
+    else {
+      if (del > 0) key('backspace', Math.min(del, 50));
+      if (del > 50) for (let k = 50; k < del; k += 50) key('backspace', Math.min(50, del - k));
+    }
     if (add) text(add);
     tidy();
   });
@@ -161,6 +199,7 @@
       return;
     }
     if (b.dataset.sc === 'cerrar') disarm();
+    flushQueue();
     clearMods();
     send({ type: 'input_key', key: sc[0], ...(sc[1].length ? { mods: sc[1] } : {}) });
   });
