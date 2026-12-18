@@ -27,11 +27,12 @@
   function close() {
     if (active) P.send({ type: 'screen_unsub' });
     active = false;
-    leaveFull();
+    leaveFull(); // si se cierra la sección estando a pantalla completa, vuelven las barras y el giro normal
     clear();
     P.show('panel');
   }
   $('openScreen').addEventListener('click', open);
+  P.on('screen', (w) => document.body.classList.toggle('is-pantalla', w === 'screen')); // en horizontal, sin la píldora de estado
   $('sBack').addEventListener('click', () => P.closeLayer());
 
   function subscribe() {
@@ -165,38 +166,93 @@
     });
   }
 
-  // ---------- Pantalla completa (y se puede girar el móvil) ----------
+  // ---------- Pantalla completa ----------
+  // En la app: se esconden de verdad las barras del sistema (SystemBars, que viene con Capacitor) y, si la casilla
+  // está marcada, se gira a horizontal (PanelPantalla, en nuestro código de Android). Se sale con ✕, con el gesto
+  // «atrás» (es una capa más) o deslizando desde el borde (vuelven las barras → se nota y se sale).
+  // En el navegador: la pantalla completa del navegador, si la deja.
+  const Plug = (n) => P.native && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n];
+  let fullLayer = false, idleTimer = null, barsBase = null, barsTimer = null;
+  try { $('sRotate').checked = localStorage.getItem('screenRotate') !== '0'; } catch { /* nada */ }
+  $('sRotateBox').hidden = !P.native;
+  $('sRotate').addEventListener('change', () => { try { localStorage.setItem('screenRotate', $('sRotate').checked ? '1' : '0'); } catch { /* nada */ } });
+
   function enterFull() {
+    if (view.classList.contains('is-full')) return;
     view.classList.add('is-full');
     $('sExitFull').hidden = false;
     resetZoom();
-    if (view.requestFullscreen) view.requestFullscreen().catch(() => { /* la vista ya ocupa todo igualmente */ });
+    fullLayer = true;
+    P.openLayer(leaveFull);
+    showControls();
+    const bars = Plug('SystemBars'), turn = Plug('PanelPantalla');
+    if (bars) bars.hide().catch(() => {});
+    if (turn && $('sRotate').checked) turn.orientation({ mode: 'landscape' }).catch(() => {});
+    if (!P.native && view.requestFullscreen) view.requestFullscreen().catch(() => { /* la vista ya ocupa todo igualmente */ });
+    // Cuando ya se han ido las barras (y ha girado), se apunta cómo queda para notar si vuelven
+    barsBase = null;
+    clearTimeout(barsTimer);
+    barsTimer = setTimeout(() => { barsBase = barsNow(); }, 1200);
   }
-  function leaveFull() {
+  function leaveFull() { // la llama la capa (✕ y «atrás» pasan por P.closeLayer) o close()
+    fullLayer = false;
+    clearTimeout(barsTimer);
+    clearTimeout(idleTimer);
+    barsBase = null;
     if (!view.classList.contains('is-full')) return;
-    view.classList.remove('is-full');
+    view.classList.remove('is-full', 'is-idle');
     $('sExitFull').hidden = true;
     resetZoom();
+    const bars = Plug('SystemBars'), turn = Plug('PanelPantalla');
+    if (bars) bars.show().catch(() => {});
+    if (turn) turn.orientation({ mode: 'auto' }).catch(() => {});
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
+  const exitFull = () => { if (fullLayer) P.closeLayer(); else leaveFull(); };
   $('sFull').addEventListener('click', enterFull);
-  $('sExitFull').addEventListener('click', leaveFull);
-  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) leaveFull(); });
+  $('sExitFull').addEventListener('click', exitFull);
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && view.classList.contains('is-full') && !P.native) exitFull(); });
+
+  // El ✕ se esconde a los 3 s para no tapar la imagen; un toque lo vuelve a enseñar
+  function showControls() {
+    view.classList.remove('is-idle');
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => { if (view.classList.contains('is-full')) view.classList.add('is-idle'); }, 3000);
+  }
+
+  // ¿Han vuelto las barras? (al deslizar desde el borde). Con WebView nueva cambian las zonas seguras (env(...));
+  // con una antigua, Capacitor encoge la página. Las dos cosas se miden aquí.
+  const probe = document.createElement('div');
+  probe.className = 's-probe';
+  document.body.append(probe);
+  function barsNow() {
+    const cs = getComputedStyle(probe);
+    const inset = ['Top', 'Right', 'Bottom', 'Left'].reduce((t, k) => t + parseFloat(cs['padding' + k]) || t, 0);
+    return { inset, area: innerWidth * innerHeight };
+  }
+  function checkBars() {
+    if (!barsBase || !P.native || !view.classList.contains('is-full')) return;
+    const now = barsNow();
+    if (now.inset > barsBase.inset + 6 || now.area < barsBase.area * 0.96) exitFull();
+  }
 
   // ---------- Zoom con dos dedos, mover con uno, doble toque ----------
   let s = 1, tx = 0, ty = 0;
   const pts = new Map();
   let pinch = null, pan = null, lastTap = 0;
   function apply() {
-    const r = view.getBoundingClientRect();
-    const maxX = (r.width * (s - 1)) / 2, maxY = (r.height * (s - 1)) / 2;
+    // Se mide la caja de la imagen (sin el zoom): con zoom se puede mover hasta ver cualquier borde
+    const maxX = (img.offsetWidth * (s - 1)) / 2, maxY = (img.offsetHeight * (s - 1)) / 2;
     tx = Math.max(-maxX, Math.min(maxX, tx));
     ty = Math.max(-maxY, Math.min(maxY, ty));
     img.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
   }
   function resetZoom() { s = 1; tx = 0; ty = 0; apply(); }
   view.addEventListener('pointerdown', (e) => {
-    view.setPointerCapture(e.pointerId);
+    if (e.target.closest('.s-exit')) return;
+    try { view.setPointerCapture(e.pointerId); } catch { /* ese dedo ya no está */ }
+    if (view.classList.contains('is-full')) showControls();
+    if (debug) markDot(e.clientX, e.clientY);
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size === 2) {
       const [a, b] = [...pts.values()];
@@ -232,7 +288,47 @@
   };
   view.addEventListener('pointerup', up);
   view.addEventListener('pointercancel', up);
-  window.addEventListener('resize', () => { if (active) apply(); }); // al girar el móvil
+  // Al girar el móvil (o cambiar de tamaño) todo se recoloca: zoom a 1 y la imagen centrada
+  const relayout = () => { if (!active) return; resetZoom(); if (dot) hideDot(); checkBars(); };
+  window.addEventListener('resize', relayout);
+  window.addEventListener('orientationchange', relayout);
+  new ResizeObserver(checkBars).observe(probe, { box: 'border-box' }); // las zonas seguras cambian (vuelven las barras)
+
+  // ---------- De un punto del dedo a un punto de la pantalla del ordenador ----------
+  // Devuelve { x, y } entre 0 y 1 (0,0 = esquina de arriba a la izquierda de la pantalla del ordenador), o null si
+  // el dedo cae en las bandas negras o fuera de la imagen. Tiene en cuenta dónde está la caja, las bandas
+  // (object-fit: contain), el zoom y el desplazamiento. La usará el control del ordenador (Fase 2).
+  function screenPoint(clientX, clientY) {
+    const nw = img.naturalWidth, nh = img.naturalHeight;
+    if (img.hidden || !nw || !nh) return null;
+    const vr = view.getBoundingClientRect(); // la caja no tiene zoom: el zoom va en la imagen
+    const bw = img.offsetWidth, bh = img.offsetHeight;
+    const bx = vr.left + view.clientLeft + img.offsetLeft, by = vr.top + view.clientTop + img.offsetTop;
+    // Deshacer el zoom y el desplazamiento (translate y luego scale, con el centro de la caja como origen)
+    const cx = bx + bw / 2, cy = by + bh / 2;
+    const ux = cx + (clientX - cx - tx) / s, uy = cy + (clientY - cy - ty) / s;
+    // Dónde se dibuja de verdad la imagen dentro de su caja (bandas negras a los lados o arriba y abajo)
+    const k = Math.min(bw / nw, bh / nh), dw = nw * k, dh = nh * k;
+    const x = (ux - (bx + (bw - dw) / 2)) / dw, y = (uy - (by + (bh - dh) / 2)) / dh;
+    if (x < 0 || x > 1 || y < 0 || y > 1) return null;
+    return { x, y };
+  }
+  P.screenPoint = screenPoint;
+
+  // Modo de prueba (localStorage.screenDebug = '1'): un puntito donde tocas y el punto del ordenador
+  let debug = false, dot = false;
+  try { debug = localStorage.getItem('screenDebug') === '1' || !!window.PANEL_SCREEN_DEBUG; } catch { /* nada */ }
+  function markDot(x, y) {
+    const vr = view.getBoundingClientRect(), p = screenPoint(x, y);
+    $('sDot').style.left = `${x - vr.left - view.clientLeft}px`;
+    $('sDot').style.top = `${y - vr.top - view.clientTop}px`;
+    $('sDot').hidden = false;
+    $('sDotInfo').textContent = p ? `x ${p.x.toFixed(3)} · y ${p.y.toFixed(3)}` : 'Fuera de la imagen';
+    $('sDotInfo').hidden = false;
+    dot = true;
+  }
+  function hideDot() { $('sDot').hidden = true; $('sDotInfo').hidden = true; dot = false; }
+  P.screenDebug = (on) => { debug = !!on; if (!on) hideDot(); };
 
   // ---------- Por internet: cortar solo a los 10 minutos sin tocar el móvil ----------
   const IDLE_MS = window.PANEL_SCREEN_IDLE_MS || 10 * 60 * 1000; // (las pruebas lo acortan)

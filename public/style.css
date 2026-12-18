@@ -546,10 +546,10 @@ body.has-rt { padding-bottom: 12rem; }
   aspect-ratio: 16 / 9; border-radius: 1.2rem; border: 2px solid var(--borde); border-left: 8px solid var(--sol); background: #000;
   user-select: none; -webkit-user-select: none;
 }
-.s-img { width: 100%; height: 100%; object-fit: contain; transform-origin: center; will-change: transform; pointer-events: none; }
+/* La imagen ocupa la caja entera y se encoge para caber (bandas negras si sobra): nunca se recorta */
+.s-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform-origin: center; will-change: transform; pointer-events: none; }
 .s-msg { position: absolute; inset: auto 1rem; margin: 0; padding: .7rem 1rem; border-radius: 1rem; background: rgba(10, 16, 48, .88); text-align: center; color: var(--texto); font-weight: 700; }
-.s-view.is-full { position: fixed; inset: 0; z-index: 40; aspect-ratio: auto; border: 0; border-radius: 0; }
-.s-exit { position: absolute; top: calc(.6rem + env(safe-area-inset-top)); right: .6rem; z-index: 2; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); background: rgba(10,16,48,.7); color: #fff; }
+.s-exit { position: absolute; top: calc(.6rem + env(safe-area-inset-top)); right: calc(.6rem + env(safe-area-inset-right)); z-index: 2; transition: opacity .25s; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); background: rgba(10,16,48,.7); color: #fff; }
 .s-fps { margin: .4rem .2rem 0; min-height: 1.2em; text-align: right; color: var(--apagado); font-size: .8rem; font-variant-numeric: tabular-nums; }
 .s-controls { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .4rem; }
 .s-controls .btn { margin: 0; }
@@ -564,9 +564,51 @@ body.has-rt { padding-bottom: 12rem; }
 .s-ask { display: grid; gap: .6rem; margin-top: .7rem; padding: .9rem 1rem; border-radius: 1.2rem; border: 3px solid var(--sol); background: var(--noche); }
 .s-ask p { margin: 0; font-weight: 800; }
 .s-ask .btn { margin: 0; }
+.s-side { display: contents; } /* en vertical, como si no estuviera */
+.s-check { display: flex; align-items: center; gap: .6rem; margin: 1rem .2rem 0; color: var(--apagado); font-weight: 700; font-size: .9rem; }
+.s-check input { width: 1.3rem; height: 1.3rem; accent-color: var(--sol); flex: none; }
+/* Modo de prueba: puntito donde tocas y a qué punto del ordenador corresponde (lo usará el control) */
+.s-dot { position: absolute; z-index: 3; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--coral); border: 3px solid #fff; pointer-events: none; }
+.s-dotinfo { position: absolute; z-index: 3; left: 50%; bottom: calc(.6rem + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: .3rem .7rem; border-radius: 999px; background: rgba(10, 16, 48, .85); color: #fff; font: 700 .8rem/1.2 var(--font); font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
+
+/* «Pantalla» con el móvil tumbado: imagen grande a la izquierda y una barra fina de botones a la derecha */
 @media (orientation: landscape) and (max-height: 500px) {
-  .screen--pantalla .s-view { aspect-ratio: auto; height: calc(100vh - 6.5rem); }
+  body.is-pantalla .status { display: none; } /* ya lo dice «En directo» */
+  .screen--pantalla {
+    max-width: none; min-height: 0; margin: 0;
+    height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding: .6rem .6rem .6rem .5rem;
+    display: grid; grid-template-columns: minmax(0, 1fr) 13.5rem; grid-template-rows: auto minmax(0, 1fr); gap: .5rem .7rem;
+  }
+  .screen--pantalla .bar { grid-column: 2; grid-row: 1; margin: 0; gap: .5rem; flex-wrap: wrap; }
+  .screen--pantalla .bar h1 { font-size: 1.25rem; }
+  .screen--pantalla .bar .live { flex: 1 0 100%; justify-content: center; } /* debajo del título, sin pisarlo */
+  .screen--pantalla .bar__back { width: 2.6rem; height: 2.6rem; }
+  .screen--pantalla .s-view { grid-column: 1; grid-row: 1 / 3; aspect-ratio: auto; height: 100%; min-height: 0; }
+  .screen--pantalla .s-side { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 .15rem .4rem 0; scrollbar-width: none; }
+  .screen--pantalla .s-controls { grid-template-columns: 1fr; gap: .45rem; }
+  .screen--pantalla .s-controls .btn { min-height: 2.9rem; padding: .5rem .8rem; font-size: .95rem; }
+  .screen--pantalla .s-group { margin-top: .7rem; }
+  .screen--pantalla .seg__btn { min-height: 2.5rem; padding: .3rem .5rem; font-size: .85rem; }
+  .screen--pantalla .s-fps { margin: 0; min-height: 0; }
+  .screen--pantalla .s-net, .screen--pantalla .s-ask { margin-top: 0; margin-bottom: .5rem; font-size: .8rem; }
+  .screen--pantalla .s-check, .screen--pantalla .s-note { font-size: .78rem; margin-top: .7rem; }
 }
+
+/* Pantalla completa: toda la pantalla del móvil; la imagen evita el agujero de la cámara y las barras (si se ven).
+   Va después de lo de horizontal y con más peso, para que nada le cambie el tamaño. */
+.screen--pantalla .s-view.is-full {
+  position: fixed; inset: 0; z-index: 40; width: auto; height: auto; aspect-ratio: auto;
+  border: 0; border-radius: 0; background: #000;
+}
+.s-view.is-full .s-img {
+  left: env(safe-area-inset-left); top: env(safe-area-inset-top);
+  width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));
+  height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+.s-view.is-full.is-idle .s-exit { opacity: 0; pointer-events: none; } /* se esconde sola; un toque la trae */
+.s-probe { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 
 /* Píldora «por dónde va» y hoja para elegir cómo conectar */
 .top__row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .9rem; }

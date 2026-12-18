@@ -277,7 +277,11 @@
       <button class="s-exit" type="button" id="sExitFull" aria-label="Salir de pantalla completa" hidden>
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
+      <span class="s-dot" id="sDot" aria-hidden="true" hidden></span>
+      <span class="s-dotinfo" id="sDotInfo" aria-hidden="true" hidden></span>
     </div>
+    <!-- En vertical, «s-side» no cambia nada (display: contents); en horizontal es la barra fina de la derecha -->
+    <div class="s-side">
     <p class="s-net" id="sNet" hidden>Por internet se ve <b>a saltos</b> (una imagen cada 1-2 segundos). En casa, por la WiFi, va casi en directo.</p>
     <div class="s-ask" id="sAsk" role="alert" hidden>
       <p id="sAskText">¿Sigues mirando?</p>
@@ -300,7 +304,9 @@
       <span class="s-label" id="sScreensLabel">Pantalla del ordenador</span>
       <div class="seg" id="sScreens" role="group" aria-labelledby="sScreensLabel"></div>
     </div>
+    <label class="s-check" id="sRotateBox" hidden><input type="checkbox" id="sRotate" checked> <span>Girar a horizontal al entrar en pantalla completa</span></label>
     <p class="s-note">Solo se ve: desde aquí no se mueve el ratón ni se pulsa nada. Dos dedos para acercar, doble toque para volver.</p>
+    </div>
   </main>
 
   <main class="screen screen--music" id="screenMusic" hidden>

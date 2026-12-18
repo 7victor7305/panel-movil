@@ -22,3 +22,4 @@
 
 # Pegatinas NFC: el módulo propio de la app (NfcPlugin.java) se llama desde la web por su nombre
 -keep class es.panelmovil.app.NfcPlugin { *; }
+-keep class es.panelmovil.app.PantallaPlugin { *; }

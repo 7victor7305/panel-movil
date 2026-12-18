@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(NfcPlugin.class); // pegatinas NFC (NfcPlugin.java)
+        registerPlugin(PantallaPlugin.class); // girar a horizontal en «Pantalla» a pantalla completa
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }
