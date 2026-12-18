@@ -24,3 +24,6 @@ keystore.properties
 
 # Notas de trabajo locales (no se publican)
 CLAUDE.md
+
+# Accesos directos de Windows (no son parte del proyecto)
+*.lnk
