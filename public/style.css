@@ -678,3 +678,17 @@ body.has-rt { padding-bottom: 12rem; }
   border-radius: 1.6rem; background: var(--coral); color: var(--ink);
   font-size: 1.15rem; font-weight: 850; line-height: 1.2; text-align: center;
 }
+
+/* ---------- Pegatinas NFC (nfc.js) ---------- */
+.nfc-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: .6rem; margin: -.4rem 0 1.2rem; border-color: var(--lila); color: var(--lila); }
+.nfc { text-align: center; }
+.nfc__ic { width: 6.5rem; height: 6.5rem; margin: .4rem auto 1rem; border-radius: 50%; display: grid; place-items: center; background: var(--lila); color: var(--ink); }
+.nfc__ic.is-wait { animation: nfc-pulso 1.6s ease-in-out infinite; }
+.nfc__ic.is-ok { background: var(--menta); }
+.nfc__ic.is-bad { background: var(--coral); }
+@keyframes nfc-pulso { 0%, 100% { box-shadow: 0 0 0 0 rgba(180, 140, 255, .55); } 60% { box-shadow: 0 0 0 1.4rem rgba(180, 140, 255, 0); } }
+@media (prefers-reduced-motion: reduce) { .nfc__ic.is-wait { animation: none; } }
+.nfc__text { margin: 0 0 1.2rem; color: var(--apagado); line-height: 1.45; }
+.nfc__link { margin: 0 0 1.2rem; padding: .8rem; border-radius: 14px; background: var(--panel); border: 2px solid var(--borde); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.nfc__link code { font-size: .9rem; color: var(--texto, #f2f4ff); }
+.nfc__actions { grid-template-columns: 1fr; }

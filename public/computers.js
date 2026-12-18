@@ -459,12 +459,24 @@
 
   P.on('reset', () => message(''));
 
-  // ---------- Enlaces propios (panelmovil://pair?...) al abrir la app ----------
+  // ---------- Enlaces propios al abrir la app ----------
+  //   panelmovil://pair?...         emparejar
+  //   panelmovil://ejecutar?id=...  lanzar un acceso o rutina (pegatinas NFC, public/nfc.js)
   const App = P.native && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
   if (App) {
     let last = null;
-    const openLink = (url) => {
-      if (!url || url === last || !/^panelmovil:/i.test(url)) return;
+    const openLink = (url, launch) => {
+      if (!url || !/^panelmovil:/i.test(url)) return;
+      // Al abrir la app en frío el enlace llega dos veces (aviso + «con qué se abrió»): el segundo no cuenta.
+      // La misma pegatina sí se puede acercar muchas veces; el mismo enlace de vincular, solo una.
+      if (launch && url === last) return;
+      if (/^panelmovil:\/\/ejecutar/i.test(url)) {
+        last = url;
+        // Con la app cerrada, el aviso puede llegar antes de que cargue nfc.js: entonces se espera a que cargue
+        if (P.runFromLink) return P.runFromLink(url);
+        return window.addEventListener('DOMContentLoaded', () => { if (P.runFromLink) P.runFromLink(url); }, { once: true });
+      }
+      if (url === last) return;
       last = url;
       stopScanner();
       leaveScreen();
@@ -472,7 +484,7 @@
     };
     App.addListener('appUrlOpen', (e) => openLink(e && e.url));
     window.addEventListener('DOMContentLoaded', () => {
-      App.getLaunchUrl().then((r) => openLink(r && r.url)).catch(() => {});
+      App.getLaunchUrl().then((r) => openLink(r && r.url, true)).catch(() => {});
     });
   }
 })();

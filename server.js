@@ -282,6 +282,7 @@ async function handleAuthed(ws, msg, ip) {
     }
 
     case 'run':
+      if (msg.via === 'nfc') console.log('  ▶ Orden desde una pegatina NFC (enlace panelmovil://ejecutar)');
       return send(ws, { type: 'run_result', id: msg.id, ...(await runShortcut(msg.id, phoneOrigin(ws))) });
 
     // ---------- Rutinas: el móvil solo las ve, las lanza (con «run»), contesta y para ----------
