@@ -112,6 +112,51 @@
     request('asis_limits', { perMin: Number($('aspPerMin').value), maxChars: Number($('aspMax').value) });
   });
 
+  // ---------- «Pendiente de aprobar» (pestaña «Accesos»): rutinas que el asistente preparó desde un móvil ----------
+  function renderPending(items) {
+    $('pendBox').hidden = !items.length;
+    $('pendBadge').hidden = !items.length;
+    $('pendBadge').textContent = items.length ? String(items.length) : '';
+    const box = $('pendList');
+    box.textContent = '';
+    for (const p of items) {
+      const card = document.createElement('div');
+      card.className = 'pend__item';
+      const h = document.createElement('p');
+      h.className = 'pend__h';
+      h.innerHTML = '<b></b><span></span>';
+      h.querySelector('b').textContent = `${p.accion === 'editar' ? 'Cambiar la rutina' : 'Rutina nueva'} «${p.name}»`;
+      h.querySelector('span').textContent = ` · pedida desde ${p.from}, ${new Date(p.at).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+      card.append(h, window.AsisChat.rutinaBody(p));
+      if (p.gone) card.append(Object.assign(document.createElement('p'), { className: 'pend__warn', textContent: 'La rutina que se quería cambiar ya no existe: solo se puede rechazar.' }));
+      const row = document.createElement('div');
+      row.className = 'pend__acts';
+      const note = Object.assign(document.createElement('p'), { className: 'pend__note' });
+      note.setAttribute('role', 'status');
+      const mk = (label, cls, type) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn ac__small ' + cls;
+        b.textContent = label;
+        b.addEventListener('click', () => {
+          b.disabled = true;
+          const reqId = request(type, { pid: p.pid });
+          pendWait.set(reqId, (r) => { b.disabled = false; note.textContent = r.message || (type === 'asis_pend_test' && r.ok ? 'En marcha: míralo en el aviso de arriba.' : ''); });
+        });
+        row.append(b);
+        return b;
+      };
+      if (!p.gone) mk('Aprobar', 'btn--main', 'asis_pend_ok');
+      if (!p.gone) mk('Probar', '', 'asis_pend_test');
+      mk('Rechazar', '', 'asis_pend_no');
+      card.append(row, note);
+      box.append(card);
+    }
+  }
+  const pendWait = new Map();
+  PC.on('asis_pendientes', (m) => renderPending(m.list || []));
+  PC.on('asis_result', (m) => { const fn = pendWait.get(m.reqId); if (fn) { pendWait.delete(m.reqId); fn(m); } });
+
   // Al abrir la pestaña (y cada 10 s mientras está abierta: por si se abre o se cierra Ollama)
   const tab = $('tabAsis');
   const refresh = () => { if (tab.getAttribute('aria-selected') === 'true') PC.send({ type: 'asis_settings_get' }); };

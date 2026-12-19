@@ -305,6 +305,13 @@ async function handleAuthed(ws, msg, ip) {
       return asistente.dropProposal(msg.propId, phoneWho(ws));
     case 'asis_reset':
       return asistente.reset(ws.deviceId, String(msg.convId || ''));
+    case 'asis_hist_list': // cada móvil ve solo sus conversaciones
+      return send(ws, { type: 'asis_hist', list: asistente.histList(ws.deviceId) });
+    case 'asis_hist_open':
+      return send(ws, { type: 'asis_hist_conv', ...(asistente.histOpen(ws.deviceId, String(msg.convId || '')) || { convId: null, view: [] }) });
+    case 'asis_hist_clear':
+      asistente.histClear(ws.deviceId);
+      return send(ws, { type: 'asis_hist', list: [] });
 
     case 'shortcuts_get':
       return sendShortcuts(ws);
@@ -583,6 +590,25 @@ function freshCode() {
   expiryTimer = setTimeout(pushPc, code.expiresAt - Date.now() + 50);
 }
 
+// Guardar una rutina (editor de la ventana o asistente): validación de lib/rutinas.js; si es nueva, también botón
+async function saveRutinaFrom(raw, addTile) {
+  let r;
+  try { r = rutinas.saveRutina(raw); } catch (err) {
+    if (!err.userMessage) throw err;
+    return { ok: false, message: err.message };
+  }
+  // Una rutina nueva aparece también como botón en la cuadrícula (luego se puede quitar o mover)
+  if (addTile && !shortcuts.load().some((i) => i.type === 'rutina' && i.target === r.id)) {
+    const items = shortcuts.load();
+    if (items.length < 60) {
+      items.push({ id: 'r' + r.id.slice(0, 30), name: r.name, type: 'rutina', target: r.id, icon: r.icon, color: r.color });
+      shortcuts.save(shortcuts.validateList(items));
+    }
+  }
+  await broadcastShortcuts();
+  return { ok: true, id: r.id };
+}
+
 // Lo que la ventana pide sobre los accesos. Devuelve false si el mensaje no va de esto.
 function handlePcShortcuts(ws, msg) {
   const reqId = msg.reqId;
@@ -606,21 +632,8 @@ function handlePcShortcuts(ws, msg) {
   Object.assign(jobs, {
     rutinas_get: () => send(ws, { type: 'rutinas_full', reqId, list: rutinas.list, templates: rutinas.templates() }),
     rutina_save: async () => {
-      let r;
-      try { r = rutinas.saveRutina(msg.rutina); } catch (err) {
-        if (!err.userMessage) throw err;
-        return send(ws, { type: 'rutina_error', reqId, message: err.message });
-      }
-      // Una rutina nueva aparece también como botón en la cuadrícula (luego se puede quitar o mover)
-      if (msg.addTile && !shortcuts.load().some((i) => i.type === 'rutina' && i.target === r.id)) {
-        const items = shortcuts.load();
-        if (items.length < 60) {
-          items.push({ id: 'r' + r.id.slice(0, 30), name: r.name, type: 'rutina', target: r.id, icon: r.icon, color: r.color });
-          shortcuts.save(shortcuts.validateList(items));
-        }
-      }
-      await broadcastShortcuts();
-      send(ws, { type: 'rutina_saved', reqId, id: r.id });
+      const r = await saveRutinaFrom(msg.rutina, msg.addTile);
+      send(ws, r.ok ? { type: 'rutina_saved', reqId, id: r.id } : { type: 'rutina_error', reqId, message: r.message });
     },
     rutina_delete: async () => {
       rutinas.deleteRutina(String(msg.id || ''));
@@ -646,6 +659,15 @@ function handlePcShortcuts(ws, msg) {
     asis_save: async () => send(ws, { type: 'asis_saved', reqId, propId: String(msg.propId || ''), ...(await asistente.saveProposal(msg.propId, PC_WHO)) }),
     asis_no: () => asistente.dropProposal(msg.propId, PC_WHO),
     asis_reset: () => asistente.reset('pc', String(msg.convId || '')),
+    asis_test_prop: async () => send(ws, { type: 'asis_tested', reqId, propId: String(msg.propId || ''), ...(await asistente.testProposal(msg.propId, PC_WHO)) }),
+    asis_hist_list: () => send(ws, { type: 'asis_hist', reqId, list: asistente.histList('pc') }),
+    asis_hist_open: () => send(ws, { type: 'asis_hist_conv', reqId, ...(asistente.histOpen('pc', String(msg.convId || '')) || { convId: null, view: [] }) }),
+    asis_hist_clear: () => { asistente.histClear('pc'); send(ws, { type: 'asis_hist', reqId, list: [] }); },
+    // «Pendiente de aprobar»: rutinas pedidas desde un móvil (se ven en la pestaña «Accesos»)
+    asis_pend_get: async () => send(ws, { type: 'asis_pendientes', reqId, list: await asistente.pendingView() }),
+    asis_pend_ok: async () => send(ws, { type: 'asis_result', reqId, request: msg.type, ...(await asistente.approvePending(String(msg.pid || ''))) }),
+    asis_pend_no: () => send(ws, { type: 'asis_result', reqId, request: msg.type, ...asistente.rejectPending(String(msg.pid || '')) }),
+    asis_pend_test: async () => send(ws, { type: 'asis_result', reqId, request: msg.type, ...(await asistente.testPending(String(msg.pid || ''))) }),
     asis_settings_get: async () => send(ws, { type: 'asis_settings', reqId, ...(await asistente.settingsView()) }),
     asis_provider: () => asisResult(asistente.setProvider(msg.id === null ? null : String(msg.id || ''))),
     asis_key: async () => asisResult(await asistente.setGeminiKey(msg.key)),
@@ -734,6 +756,7 @@ pcWss.on('connection', (ws) => {
   sendShortcuts(ws);
   send(ws, cloud.getStatus());
   send(ws, rutinas.state());
+  asistente.pendingView().then((list) => send(ws, { type: 'asis_pendientes', list })).catch(() => {});
 });
 cloud.on('change', () => { const st = cloud.getStatus(); for (const c of pcWss.clients) send(c, st); });
 // Rutinas: avisos y preguntas a quien la lanzó; el estado («en marcha, paso 3 de 6») a todos
@@ -750,7 +773,16 @@ rutinas.on('list', () => {
 });
 
 // Asistente: guarda accesos por el mismo camino que el móvil y la ventana; avisa de los cambios de ajustes
-asistente.attach({ saveShortcuts });
+asistente.attach({
+  saveShortcuts,
+  saveRutina: saveRutinaFrom,
+  // «Probar» una propuesta sin guardarla: solo desde la ventana del ordenador (sus preguntas salen en el aviso de arriba)
+  startDraft: (r) => rutinas.startDraft(r, { label: 'la ventana del ordenador (prueba del asistente)', key: 'pc', ws: null }),
+});
+asistente.on('pending', async () => {
+  const list = await asistente.pendingView();
+  for (const c of pcWss.clients) send(c, { type: 'asis_pendientes', list });
+});
 asistente.on('settings', async () => {
   const view = await asistente.settingsView();
   for (const c of pcWss.clients) send(c, { type: 'asis_settings', ...view });

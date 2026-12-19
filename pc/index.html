@@ -52,7 +52,7 @@
 
     <nav class="pc__tabs" role="tablist" aria-label="Secciones">
       <button type="button" class="pc__tab pc__tab--phones" role="tab" id="tabPhones" data-tab="phones" aria-controls="viewPhones" aria-selected="true">Móviles</button>
-      <button type="button" class="pc__tab pc__tab--shortcuts" role="tab" id="tabShortcuts" data-tab="shortcuts" aria-controls="viewShortcuts" aria-selected="false" tabindex="-1">Accesos</button>
+      <button type="button" class="pc__tab pc__tab--shortcuts" role="tab" id="tabShortcuts" data-tab="shortcuts" aria-controls="viewShortcuts" aria-selected="false" tabindex="-1">Accesos<span class="pc__badge" id="pendBadge" hidden></span></button>
       <button type="button" class="pc__tab pc__tab--account" role="tab" id="tabAccount" data-tab="account" aria-controls="viewAccount" aria-selected="false" tabindex="-1">Cuenta</button>
       <button type="button" class="pc__tab pc__tab--asis" role="tab" id="tabAsis" data-tab="asis" aria-controls="viewAsis" aria-selected="false" tabindex="-1">Asistente</button>
     </nav>
@@ -161,6 +161,12 @@
     <!-- Accesos rápidos: a la izquierda como se ven en el móvil, a la derecha el editor -->
     <main class="ac" id="viewShortcuts" role="tabpanel" aria-labelledby="tabShortcuts" hidden>
       <section class="ac__phone" aria-labelledby="hAc">
+        <!-- Rutinas que el asistente preparó desde un móvil: se aprueban aquí (las rutinas solo se crean en el ordenador) -->
+        <div class="pend" id="pendBox" role="region" aria-labelledby="hPend" hidden>
+          <h3 id="hPend">Pendiente de aprobar</h3>
+          <p class="pend__lead">El asistente las preparó desde un móvil. No se guardan ni se hacen hasta que pulsas «Aprobar».</p>
+          <div id="pendList"></div>
+        </div>
         <header class="ac__phonehead">
           <h2 id="hAc">Accesos rápidos</h2>
           <div class="ac__newrow">
