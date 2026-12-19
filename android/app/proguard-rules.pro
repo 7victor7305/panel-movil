@@ -19,3 +19,8 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Pegatinas NFC: el módulo propio de la app (NfcPlugin.java) se llama desde la web por su nombre
+-keep class es.panelmovil.app.NfcPlugin { *; }
+-keep class es.panelmovil.app.PantallaPlugin { *; }
+-keep class es.panelmovil.app.WidgetPlugin { *; }

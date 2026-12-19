@@ -76,6 +76,12 @@
       : `Los móviles ${who.map((n) => `«${n}»`).join(' y ')} están viendo tu pantalla`;
     $('screenAllow').checked = state.screenAllowLocal !== false;
     $('screenAllowRemote').checked = state.screenAllowRemote === true;
+    // Quién está controlando el ordenador ahora mismo (el aviso de «ver» se esconde: este ya lo dice todo)
+    $('controlling').hidden = !state.controlling;
+    if (state.controlling) { $('controllingText').textContent = `El móvil «${state.controlling}» está controlando tu ordenador`; $('watching').hidden = true; }
+    $('controlAllow').checked = state.controlAllow === true;
+    if (state.controlling) $('controllingText').textContent = `El móvil «${state.controlling}» está controlando tu ordenador${state.controllingRemote ? ' desde fuera de casa' : ''}`;
+    renderRemoteControl();
     $('addr').textContent = state.address ? `Dirección en la red: ${state.address}` : '';
 
     const active = !!state.link;
@@ -91,7 +97,7 @@
       setMode(mode);
     } else {
       showResult(!state.address ? 'Este ordenador no está conectado a ninguna red.'
-        : state.lastPaired ? `¡Vinculado! «${state.lastPaired}» ya puede controlar este ordenador.`
+        : state.lastPaired ? `¡Vinculado! «${state.lastPaired}» ya puede usar este ordenador.`
         : expired ? 'El código ha caducado sin usarse. Crea otro cuando quieras.' : '', !!state.lastPaired);
       $('idleText').hidden = !!state.lastPaired;
       $('start').textContent = state.lastPaired ? 'Vincular otro móvil' : 'Vincular móvil';
@@ -99,6 +105,62 @@
     tick();
     renderDevices();
   }
+
+  // ---------- Controlar desde fuera de casa: PIN, interruptor, bloqueos y último control ----------
+  const fmtDur = (ms) => { const s = Math.round(ms / 1000); return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`; };
+  const hhmm = (ms) => new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  function renderRemoteControl() {
+    const pin = state.controlPin === true;
+    $('pinState').textContent = pin ? 'Puesto ✓ (no se muestra: si no lo recuerdas, pon otro)' : 'Sin PIN. Hace falta para controlar desde fuera de casa.';
+    $('pinSave').textContent = pin ? 'Cambiar PIN' : 'Guardar PIN';
+    $('pinRemove').hidden = !pin;
+    $('controlPinLocal').checked = state.controlPinLocal === true;
+    $('controlPinLocal').disabled = !pin;
+    const can = state.controlAllow === true && state.screenAllowRemote === true && pin;
+    $('controlRemote').checked = state.controlRemote === true;
+    $('controlRemote').disabled = !can && state.controlRemote !== true;
+    $('controlRemoteFoot').textContent = !can
+      ? `Para encenderlo hacen falta: ${[state.controlAllow !== true && '«Permitir controlar este ordenador desde el móvil»', state.screenAllowRemote !== true && '«Permitir ver la pantalla por internet»', !pin && 'un PIN de control'].filter(Boolean).join(', ')}.`
+      : 'Apagado de serie. Por internet el móvil pide el PIN cada vez; va a saltos, cada orden va cifrada y firmada, dura como mucho 30 minutos seguidos y se corta a los 3 minutos sin tocar el móvil. Con 5 PIN mal, ese móvil queda bloqueado 15 minutos.';
+    // Móviles bloqueados por poner mal el PIN
+    const box = $('ctlLocks');
+    box.textContent = '';
+    for (const l of state.controlLocks || []) {
+      if (l.until <= Date.now()) continue;
+      const row = document.createElement('div');
+      row.className = 'ctl-lock';
+      const t = document.createElement('span');
+      t.textContent = `🔒 «${l.name}» puso mal el PIN 5 veces: no puede controlar hasta las ${hhmm(l.until)}.`;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn';
+      b.textContent = 'Desbloquear';
+      b.addEventListener('click', () => send({ type: 'control_unlock', id: l.id }));
+      row.append(t, b);
+      box.append(row);
+    }
+    const last = state.controlLastRemote;
+    $('ctlLast').textContent = last ? `Último control desde fuera: «${last.name}», ${when(last.at)}, ${fmtDur(last.ms)}.` : '';
+  }
+  let pinReq = 0;
+  function pinResult(text, bad) { $('pinMsg').textContent = text; $('pinMsg').classList.toggle('is-bad', !!bad); }
+  PC.on('control_result', (m) => {
+    if (m.reqId === `pin${pinReq}`) pinResult(m.ok ? 'PIN guardado. El móvil lo pedirá al empezar a controlar.' : m.message, !m.ok);
+    else if (m.reqId === `pinoff${pinReq}`) pinResult(m.ok ? 'PIN quitado. Controlar desde fuera de casa queda apagado.' : m.message, !m.ok);
+    else if (m.reqId === 'remote' && !m.ok) pinResult(m.message, true);
+  });
+  $('pinForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const pin = $('pinNew').value.trim();
+    $('pinNew').value = '';
+    if (!/^\d{6}$/.test(pin)) return pinResult('El PIN tiene que ser de 6 cifras.', true);
+    pinResult('Guardando…');
+    send({ type: 'control_pin', pin, reqId: `pin${++pinReq}` });
+  });
+  $('pinRemove').addEventListener('click', () => { pinResult(''); send({ type: 'control_pin', pin: null, reqId: `pinoff${++pinReq}` }); });
+  $('controlPinLocal').addEventListener('change', () => send({ type: 'control_pin_local', on: $('controlPinLocal').checked }));
+  $('controlRemote').addEventListener('change', () => { pinResult(''); send({ type: 'control_remote', on: $('controlRemote').checked, reqId: 'remote' }); });
+  setInterval(() => { if (state && (state.controlLocks || []).length) renderRemoteControl(); }, 15000); // los bloqueos caducan solos
 
   function showResult(text, ok) {
     const r = $('result');
@@ -154,7 +216,16 @@
         renderDevices();
         devs.querySelector('.armed').focus();
       });
-      li.append(dot, text, btn);
+      // Permiso de este móvil para controlar (apagado de serie; solo vale con el interruptor general encendido)
+      const ctl = document.createElement('label');
+      ctl.className = 'dev__ctl' + (d.canControl ? ' dev__ctl--on' : '');
+      ctl.title = 'Si está marcado (y «Permitir controlar este ordenador» encendido), este móvil puede mover el ratón y hacer clic mientras mira la pantalla';
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = !!d.canControl;
+      box.addEventListener('change', () => send({ type: 'control_device', id: d.id, on: box.checked }));
+      ctl.append(box, document.createTextNode('Puede controlar'));
+      li.append(dot, text, ctl, btn);
       devs.append(li);
     }
   }
@@ -176,6 +247,8 @@
   $('watchingCut').addEventListener('click', () => send({ type: 'screen_cut' }));
   $('screenAllow').addEventListener('change', () => send({ type: 'screen_allow', on: $('screenAllow').checked }));
   $('screenAllowRemote').addEventListener('change', () => send({ type: 'screen_allow_remote', on: $('screenAllowRemote').checked }));
+  $('controlAllow').addEventListener('change', () => send({ type: 'control_allow', on: $('controlAllow').checked }));
+  $('controllingCut').addEventListener('click', () => send({ type: 'control_cut' }));
   // Se conecta cuando ya han cargado todos los guiones, para no perder ningún aviso
   document.addEventListener('DOMContentLoaded', connect);
 })();

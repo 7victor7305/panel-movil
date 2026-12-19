@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget «Hablar» de la pantalla de inicio y atajo del icono (VozWidget.java, VozWidgetConfig.java).
+     Colores de la app («líneas de metro»): el widget lleva su propio fondo oscuro, así se ve igual con
+     el modo claro y el oscuro del móvil. -->
+<resources>
+    <color name="pm_noche">#0A1030</color>
+    <color name="pm_panel">#131B47</color>
+    <color name="pm_borde">#26326F</color>
+    <color name="pm_lila">#B48CFF</color>
+    <color name="pm_texto">#F3F5FF</color>
+    <color name="pm_apagado">#A8B3DE</color>
+
+    <string name="widget_voz_desc">Toca y habla con tu asistente</string>
+    <string name="widget_voz_ancho_desc">Micro y nombre de tu ordenador</string>
+
+    <style name="PanelWidgetConfig" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/pm_noche</item>
+        <item name="android:statusBarColor">@color/pm_noche</item>
+        <item name="android:navigationBarColor">@color/pm_noche</item>
+    </style>
+</resources>

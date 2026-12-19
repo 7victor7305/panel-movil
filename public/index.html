@@ -171,6 +171,24 @@
     </form>
   </div>
 
+  <!-- PIN de control (control.js): se pide cada vez que se empieza a controlar y no se guarda -->
+  <div class="sheet pin-sheet" id="pinSheet" hidden>
+    <div class="sheet__back" id="pinBack"></div>
+    <form class="sheet__panel" id="pinForm" autocomplete="off" novalidate role="dialog" aria-modal="true" aria-labelledby="pinTitle">
+      <h2 id="pinTitle">PIN de control</h2>
+      <p class="acct__text" id="pinLead">Escribe el PIN de 6 cifras que pusiste en el ordenador. No se guarda en el móvil.</p>
+      <label class="field">
+        <span class="field__label">PIN</span>
+        <input id="pinIn" class="pin-in" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="6" placeholder="••••••" enterkeyhint="go">
+      </label>
+      <p class="form__error" id="pinError" role="alert"></p>
+      <div class="sheet__actions">
+        <button type="submit" class="btn btn--main" id="pinGo">Controlar</button>
+        <button type="button" class="btn" id="pinCancel">Cancelar</button>
+      </div>
+    </form>
+  </div>
+
   <!-- Lector de QR con la cámara en directo (en la app de Android) -->
   <div class="scan" id="qrScanner" hidden>
     <video class="scan__video" id="qrVideo" playsinline muted></video>
@@ -242,8 +260,28 @@
           <svg class="card__go" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
         </button>
       </div>
+      <div class="stop stop--4">
+        <span class="badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M10 3l1.8 5.2L17 10l-5.2 1.8L10 17l-1.8-5.2L3 10l5.2-1.8z"/><path d="M19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9z"/></svg>
+        </span>
+        <button class="card card--on" type="button" id="openAsistente">
+          <span class="card__text"><b>Asistente</b><small>Pídele botones o pregúntale</small></span>
+          <svg class="card__go" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+      </div>
     </nav>
 
+  </main>
+
+  <!-- Asistente de IA: chat (lo piensa el ordenador; aquí solo se pregunta y se confirma) -->
+  <main class="screen screen--asis" id="screenAsistente" hidden>
+    <header class="bar">
+      <button class="bar__back" id="aBack" aria-label="Volver al panel">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+      </button>
+      <h1>Asistente</h1>
+    </header>
+    <div id="aChat"></div>
   </main>
 
 
@@ -277,6 +315,80 @@
       <button class="s-exit" type="button" id="sExitFull" aria-label="Salir de pantalla completa" hidden>
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
+      <span class="s-dot" id="sDot" aria-hidden="true" hidden></span>
+      <span class="s-dotinfo" id="sDotInfo" aria-hidden="true" hidden></span>
+      <!-- Controlar: círculo de «mantener pulsado», puntero del touchpad y botones a pantalla completa -->
+      <span class="c-ring" id="cRing" aria-hidden="true" hidden></span>
+      <span class="c-ptr" id="cPtr" aria-hidden="true" hidden></span>
+      <div class="c-float" id="cFloat" hidden>
+        <button class="btn c-float__stop" type="button" id="cFloatStop">Dejar de controlar</button>
+        <button class="btn" type="button" id="cFloatKb">Teclado</button>
+        <button class="btn" type="button" id="cFloatMode">Touchpad</button>
+        <button class="btn" type="button" id="cFloatRight" aria-pressed="false">Clic derecho</button>
+      </div>
+    </div>
+    <!-- Teclado (keyboard.js): lo que se escribe en esta caja invisible va al ordenador; encima del teclado, teclas especiales -->
+    <textarea class="k-in" id="kIn" autocomplete="off" autocapitalize="sentences" autocorrect="on" spellcheck="true" enterkeyhint="enter" aria-label="Escribir en el ordenador"></textarea>
+    <div class="k-bar" id="kBar" role="toolbar" aria-label="Teclas especiales" hidden>
+      <button class="k-key k-hide" type="button" id="kHide" aria-label="Quitar el teclado y volver al ratón">Ratón</button>
+      <div class="k-row">
+        <button class="k-key k-mod" type="button" data-mod="ctrl">Ctrl</button>
+        <button class="k-key k-mod" type="button" data-mod="alt">Alt</button>
+        <button class="k-key k-mod" type="button" data-mod="shift">Mayús</button>
+        <button class="k-key k-mod" type="button" data-mod="win">Win</button>
+        <button class="k-key" type="button" data-key="esc">Esc</button>
+        <button class="k-key" type="button" data-key="tab">Tab</button>
+        <button class="k-key" type="button" data-key="enter">Intro</button>
+        <button class="k-key" type="button" data-key="backspace" aria-label="Retroceso">⌫</button>
+        <button class="k-key" type="button" data-key="delete">Supr</button>
+        <button class="k-key" type="button" data-key="left" aria-label="Flecha izquierda">←</button>
+        <button class="k-key" type="button" data-key="up" aria-label="Flecha arriba">↑</button>
+        <button class="k-key" type="button" data-key="down" aria-label="Flecha abajo">↓</button>
+        <button class="k-key" type="button" data-key="right" aria-label="Flecha derecha">→</button>
+        <button class="k-key" type="button" data-key="home">Inicio</button>
+        <button class="k-key" type="button" data-key="end">Fin</button>
+        <button class="k-key" type="button" data-key="pageup">Re Pág</button>
+        <button class="k-key" type="button" data-key="pagedown">Av Pág</button>
+        <button class="k-key k-sc" type="button" data-sc="copiar">Copiar</button>
+        <button class="k-key k-sc" type="button" data-sc="pegar">Pegar</button>
+        <button class="k-key k-sc" type="button" data-sc="deshacer">Deshacer</button>
+        <button class="k-key k-sc" type="button" data-sc="todo">Selec. todo</button>
+        <button class="k-key k-sc" type="button" data-sc="alttab">Alt+Tab</button>
+        <button class="k-key k-sc" type="button" data-sc="inicio">Menú Inicio</button>
+        <button class="k-key k-sc" type="button" data-sc="escritorio">Escritorio</button>
+        <button class="k-key k-sc k-danger" type="button" data-sc="cerrar">Alt+F4</button>
+        <button class="k-key" type="button" data-key="printscreen">Impr Pant</button>
+        <button class="k-key" type="button" data-key="f1">F1</button><button class="k-key" type="button" data-key="f2">F2</button>
+        <button class="k-key" type="button" data-key="f3">F3</button><button class="k-key" type="button" data-key="f4">F4</button>
+        <button class="k-key" type="button" data-key="f5">F5</button><button class="k-key" type="button" data-key="f6">F6</button>
+        <button class="k-key" type="button" data-key="f7">F7</button><button class="k-key" type="button" data-key="f8">F8</button>
+        <button class="k-key" type="button" data-key="f9">F9</button><button class="k-key" type="button" data-key="f10">F10</button>
+        <button class="k-key" type="button" data-key="f11">F11</button><button class="k-key" type="button" data-key="f12">F12</button>
+      </div>
+    </div>
+    <!-- En vertical, «s-side» no cambia nada (display: contents); en horizontal es la barra fina de la derecha -->
+    <div class="s-side">
+    <div class="seg c-mode" id="cMode" role="radiogroup" aria-label="Mirar o controlar">
+      <button class="seg__btn is-on" type="button" role="radio" aria-checked="true" data-m="look">Mirar</button>
+      <button class="seg__btn" type="button" role="radio" aria-checked="false" data-m="control">Controlar</button>
+    </div>
+    <p class="c-msg" id="cMsg" role="status" hidden></p>
+    <p class="s-net c-net" id="cNet" hidden>Por internet el control va <b>a saltos</b>: toca, espera a ver el cambio y sigue.</p>
+    <div class="s-ask" id="cAsk" role="alert" hidden>
+      <p id="cAskText">¿Sigues controlando?</p>
+      <button class="btn btn--main" type="button" id="cAskGo">Sí, sigo</button>
+    </div>
+    <div class="c-bar" id="cBar" hidden>
+      <button class="btn c-stop" type="button" id="cStop">Dejar de controlar</button>
+      <button class="btn c-kb" type="button" id="cKb">Teclado</button>
+      <div class="c-tools">
+        <button class="btn" type="button" id="cTouch" aria-pressed="false" title="Toque directo: el puntero va donde tocas. Touchpad: el dedo mueve el puntero">Touchpad</button>
+        <button class="btn" type="button" id="cRight" aria-pressed="false" title="El siguiente toque será clic derecho">Clic derecho</button>
+        <button class="btn" type="button" id="cWheelUp" aria-label="Rueda hacia arriba">Rueda ↑</button>
+        <button class="btn" type="button" id="cWheelDown" aria-label="Rueda hacia abajo">Rueda ↓</button>
+        <button class="btn" type="button" id="cZoomIn" title="Ctrl + rueda: agrandar en el ordenador">Zoom ordenador +</button>
+        <button class="btn" type="button" id="cZoomOut" title="Ctrl + rueda: achicar en el ordenador">Zoom ordenador −</button>
+      </div>
     </div>
     <p class="s-net" id="sNet" hidden>Por internet se ve <b>a saltos</b> (una imagen cada 1-2 segundos). En casa, por la WiFi, va casi en directo.</p>
     <div class="s-ask" id="sAsk" role="alert" hidden>
@@ -300,7 +412,9 @@
       <span class="s-label" id="sScreensLabel">Pantalla del ordenador</span>
       <div class="seg" id="sScreens" role="group" aria-labelledby="sScreensLabel"></div>
     </div>
-    <p class="s-note">Solo se ve: desde aquí no se mueve el ratón ni se pulsa nada. Dos dedos para acercar, doble toque para volver.</p>
+    <label class="s-check" id="sRotateBox" hidden><input type="checkbox" id="sRotate" checked> <span>Girar a horizontal al entrar en pantalla completa</span></label>
+    <p class="s-note" id="sNote">Solo se ve: desde aquí no se mueve el ratón ni se pulsa nada. Dos dedos para acercar, doble toque para volver.</p>
+    </div>
   </main>
 
   <main class="screen screen--music" id="screenMusic" hidden>
@@ -360,6 +474,10 @@
     <div class="sheet__back" id="edBack"></div>
     <form class="sheet__panel" id="edForm" autocomplete="off" novalidate>
       <h2 id="edTitle">Nuevo acceso</h2>
+      <button type="button" class="btn nfc-btn" id="edNfc" hidden>
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8.5a5 5 0 0 1 0 7M9.5 6a9 9 0 0 1 0 12M13 3.5a13 13 0 0 1 0 17"/></svg>
+        Grabar en pegatina NFC
+      </button>
 
       <label class="field">
         <span class="field__label">Nombre</span>
@@ -434,6 +552,26 @@
     </div>
   </div>
 
+  <!-- Grabar un acceso en una pegatina NFC (solo en la app de Android) -->
+  <div class="sheet" id="nfcSheet" hidden>
+    <div class="sheet__back" id="nfcBack"></div>
+    <div class="sheet__panel nfc" role="dialog" aria-labelledby="nfcTitle">
+      <div class="nfc__ic" id="nfcIc" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8.5a5 5 0 0 1 0 7M9.5 6a9 9 0 0 1 0 12M13 3.5a13 13 0 0 1 0 17"/></svg>
+      </div>
+      <h2 id="nfcTitle">Acerca la pegatina</h2>
+      <p class="nfc__text" id="nfcText"></p>
+      <div class="nfc__link" id="nfcLinkBox" hidden>
+        <code id="nfcLink"></code>
+      </div>
+      <div class="sheet__actions nfc__actions">
+        <button type="button" class="btn btn--main" id="nfcMain" hidden></button>
+        <button type="button" class="btn" id="nfcCopy" hidden>Copiar el enlace</button>
+        <button type="button" class="btn" id="nfcClose">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="/vendor/jsQR.js"></script>
@@ -447,6 +585,13 @@
   <script src="/shortcuts.js"></script>
   <script src="/music.js"></script>
   <script src="/screen.js"></script>
+  <script src="/control.js"></script>
+  <script src="/keyboard.js"></script>
   <script src="/rutinas.js"></script>
+  <script src="/nfc.js"></script>
+  <script src="/asis-chat.js"></script>
+  <script src="/asistente.js"></script>
+  <script src="/voz-entender.js"></script>
+  <script src="/voz.js"></script>
 </body>
 </html>

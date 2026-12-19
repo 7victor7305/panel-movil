@@ -7,6 +7,7 @@
   // Dentro de la app de Android la página no la sirve el ordenador: se conecta a la dirección guardada
   const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
+  let sess = null; // { key, sq }: firma de las órdenes por la WiFi (una clave por conexión)
   let ws = null, authed = false, retry = 0, tries = 0, reconnectTimer = null, giveUpTimer = null, sentAt = 0, pairing = false;
   // Por internet (solo en la app, con cuenta): far = conexión en marcha (public/cloud.js)
   let far = null, farTimer = null, homeTimer = null, lastFarFail = 0, probe = null;
@@ -48,13 +49,39 @@
 
   // Pequeña "puerta" para que otras partes de la app (accesos rápidos, música...) hablen con el ordenador.
   const listeners = {};
-  function emit(type, m) { (listeners[type] || []).forEach((fn) => fn(m)); }
+  let alive = []; // quien espera la respuesta de checkAlive()
+  function emit(type, m) {
+    if (type === 'rutinas' && alive.length) { const a = alive; alive = []; a.forEach((fn) => fn()); }
+    (listeners[type] || []).forEach((fn) => fn(m));
+  }
+
+  // ¿Sigue viva la conexión? Tras estar la app en segundo plano, Android puede haberla cortado sin avisar:
+  // la app creería estar conectada y una orden se perdería. Se pregunta algo inofensivo (la lista de rutinas);
+  // si no contesta enseguida, se reconecta ya. Devuelve true si estaba viva.
+  function checkAlive() {
+    return new Promise((resolve) => {
+      if (!authed) return resolve(false);
+      const fn = () => { clearTimeout(t); resolve(true); };
+      const t = setTimeout(() => {
+        alive = alive.filter((x) => x !== fn);
+        resolve(false);
+        if (authed) reconnect();
+      }, far ? 3000 : 1500);
+      alive.push(fn);
+      if (!window.Panel.send({ type: 'rutinas_get' })) { clearTimeout(t); alive = alive.filter((x) => x !== fn); resolve(false); reconnect(); }
+    });
+  }
   const layers = [];
   window.Panel = {
     send(obj) {
       if (!authed) return false;
       if (far) return far.send(obj); // por internet: las mismas órdenes, cifradas y firmadas
-      if (ws && ws.readyState === 1) { ws.send(JSON.stringify(obj)); return true; }
+      // Por la WiFi, cada orden va firmada con la clave de esta conexión y un contador (server.js)
+      if (ws && ws.readyState === 1 && sess) {
+        const m = JSON.stringify(obj), sq = ++sess.sq;
+        ws.send(JSON.stringify({ type: 's', sq, m, sg: hmacSha256(sess.key, `${sq}|${m}`) }));
+        return true;
+      }
       return false;
     },
     on(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
@@ -82,6 +109,7 @@
       reconnect();
     },
     reconnect,
+    checkAlive,
     native: NATIVE,
     select, rename, forget, pairFromUrl,
     emitCloud() { emit('cloud', {}); }, // la cuenta o el "en línea" han cambiado (cloud.js)
@@ -96,6 +124,7 @@
     clearTimeout(farTimer);
     clearInterval(homeTimer);
     authed = false;
+    sess = null;
     probe = null;
     if (search) { const s = search; search = null; s.cancel(); }
     if (far) { const f = far; far = null; f.close(); }
@@ -121,7 +150,7 @@
       } else if (m.type === 'prove') {
         if (m.proof !== hmacSha256(c.secret, `computer|${c.id}|${nonce}|${cnonce}`)) return onResult('other');
         sock.send(JSON.stringify({ type: 'proof', proof: hmacSha256(c.secret, `phone|${c.id}|${nonce}|${cnonce}`) }));
-      } else if (m.type === 'auth_ok') onResult('ok', m);
+      } else if (m.type === 'auth_ok') onResult('ok', m, hmacSha256(c.secret, `sesion|${c.id}|${c.deviceId}|${nonce}|${cnonce}`));
       else if (m.type === 'auth_fail') onResult('unpaired');
     };
   }
@@ -163,9 +192,10 @@
     sock.binaryType = 'arraybuffer'; // las imágenes de «Pantalla» llegan en binario
     giveUpTimer = setTimeout(() => sock.close(), 5000);
 
-    const step = handshake(sock, c, (result, m) => {
+    const step = handshake(sock, c, (result, m, key) => {
       if (result === 'ok') {
         clearTimeout(giveUpTimer);
+        sess = { key, sq: 0 };
         authed = true;
         retry = 0;
         tries = 0;
@@ -425,7 +455,7 @@
     if (current() && !pairing && !far && !probe && (!ws || ws.readyState > 1)) {
       retry = 0;
       connect();
-    }
+    } else if (authed && ws) checkAlive(); // parece abierta, pero puede estar muerta: se comprueba
   });
 
   // Si el móvil entiende el nombre fijo del ordenador ("equipo.local"), la app se pasa a él:
@@ -570,15 +600,20 @@
           if (link.id && m.id !== link.id) return finish('Ese enlace es de otro ordenador o su dirección ha cambiado. Crea uno nuevo en el ordenador.');
           hello = m;
           const old = computers.find((c) => c.id === m.id);
+          // El código del QR no se manda: se demuestra que se tiene (y con él se saca la clave que llega cifrada)
           sock.send(JSON.stringify({
-            type: 'pair', code, device: deviceName(),
+            type: 'pair', proof: hmacSha256(code, `pair|${m.id}|${m.nonce}`), device: deviceName(),
             replaces: old && { deviceId: old.deviceId, proof: hmacSha256(old.secret, `replace|${m.nonce}`) },
           }));
         } else if (m.type === 'paired' && hello) {
+          const pad = hmacSha256(code, `clave|${hello.id}|${hello.nonce}|${m.deviceId}`);
+          const box = String(m.box || '');
+          if (!/^[0-9a-f]{64}$/.test(box)) return finish('El ordenador tiene una versión antigua de Panel Móvil. Actualízalo y vuelve a escanear.');
+          const secret = box.match(/../g).map((h, i) => (parseInt(h, 16) ^ parseInt(pad.slice(i * 2, i * 2 + 2), 16)).toString(16).padStart(2, '0')).join('');
           const old = computers.find((c) => c.id === hello.id);
           const entry = {
             id: hello.id, name: old ? old.name : String(hello.name || 'Ordenador').slice(0, 30),
-            address: u.host, mdns: hello.mdns, deviceId: m.deviceId, secret: m.secret,
+            address: u.host, mdns: hello.mdns, deviceId: m.deviceId, secret,
           };
           computers = old ? computers.map((c) => (c === old ? entry : c)) : [...computers, entry];
           currentId = entry.id;

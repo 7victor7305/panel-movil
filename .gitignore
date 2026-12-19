@@ -24,3 +24,15 @@ keystore.properties
 
 # Notas de trabajo locales (no se publican)
 CLAUDE.md
+
+# Accesos directos de Windows (no son parte del proyecto)
+*.lnk
+
+# Ajustes de cada ordenador (ver la pantalla, controlar): no van a Git
+screen.json
+control.json
+rutinas.json
+rutinas-avisos.json
+asistente.json
+asistente-historial.json
+asistente-pendientes.json

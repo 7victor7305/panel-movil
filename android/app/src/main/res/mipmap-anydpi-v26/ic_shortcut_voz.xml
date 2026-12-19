@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono del atajo «Hablar con…» (mantener pulsado el icono de la app) y de la vista previa del widget -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/pm_lila" />
+    <foreground android:drawable="@drawable/ic_voz_mic_fg" />
+</adaptive-icon>

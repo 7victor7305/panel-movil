@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0a1030">
   <meta name="color-scheme" content="dark">
   <title>Panel Móvil · Tu móvil, el mando de tu ordenador</title>
-  <meta name="description" content="Abre programas, carpetas y webs de tu ordenador Windows con un toque desde el móvil, y controla la música y el volumen. Gratis, por la WiFi de casa y, si quieres, también fuera de casa.">
+  <meta name="description" content="Abre programas, carpetas y webs de tu ordenador Windows con un toque desde el móvil, controla la música, mira y maneja la pantalla y pídeselo a un asistente con la voz. Gratis, por la WiFi de casa y, si quieres, también fuera de casa.">
   <meta property="og:title" content="Panel Móvil">
   <meta property="og:description" content="Tu móvil, el mando de tu ordenador Windows. Gratis, en casa y fuera de casa.">
   <meta property="og:image" content="https://7victor7305.github.io/panel-movil/img/movil-panel.png">
@@ -34,7 +34,7 @@
       <div class="hero__text">
         <p class="kicker"><span class="dot dot--menta"></span>Gratis · Windows + Android · En casa y fuera</p>
         <h1>Tu móvil,<br>el mando de<br>tu <em>ordenador.</em></h1>
-        <p class="lead">Abre programas, carpetas y webs con un toque. Pausa la música y sube el volumen desde el sofá. Todo por la WiFi de casa, sin nube y sin registrarte.</p>
+        <p class="lead">Abre programas, carpetas y webs con un toque. Pausa la música, mira y maneja la pantalla, o pídeselo con la voz. Todo por la WiFi de casa, sin nube y sin registrarte.</p>
 
         <div class="dl" id="descargar">
           <a class="dl__card" id="dlWindows" data-os="windows" href="https://github.com/7victor7305/panel-movil/releases/latest/download/PanelMovil-Setup.exe">
@@ -65,7 +65,7 @@
     <!-- Qué hace: una línea de metro con sus paradas -->
     <section class="sec" id="que-hace" aria-labelledby="hQue">
       <p class="kicker"><span class="dot dot--coral"></span>Qué hace</p>
-      <h2 id="hQue">Seis paradas, un solo mando.</h2>
+      <h2 id="hQue">Ocho paradas, un solo mando.</h2>
 
       <div class="line">
         <article class="stop stop--coral">
@@ -112,7 +112,7 @@
             <span class="stop__num">5</span>
             <h3>Mira tu pantalla</h3>
             <p>Ve en el móvil, casi en directo, lo que hay en la pantalla del ordenador: acerca con dos dedos, gira el móvil, elige pantalla si tienes varias. Por la WiFi va fluido; por internet, una imagen cada segundo o dos.</p>
-            <p class="stop__small">Solo <b>ver</b>: desde el móvil no se mueve el ratón. Mientras alguien mira, el ordenador lo dice claramente, con un botón para cortar.</p>
+            <p class="stop__small">Mientras alguien mira, el ordenador lo dice claramente, con un botón para cortar. Manejarlo es aparte y viene apagado (parada 7).</p>
           </div>
           <img class="shot" src="img/movil-pantalla.png" alt="La pantalla del ordenador vista en el móvil (escritorio de ejemplo)" width="390" height="844" loading="lazy">
         </article>
@@ -125,6 +125,26 @@
             <p class="stop__small">Se crean en el ordenador, con una lista cerrada de pasos: nunca borran ni cambian archivos, y nunca se hacen solas sin tu «Sí».</p>
           </div>
           <img class="shot" src="img/movil-rutina.png" alt="Una rutina preguntando en el móvil" width="390" height="844" loading="lazy">
+        </article>
+
+        <article class="stop stop--coral">
+          <div class="stop__text">
+            <span class="stop__num">7</span>
+            <h3>Maneja el ordenador</h3>
+            <p>Desde «Pantalla», toca para hacer clic, desliza para mover el ratón y escribe con el teclado del móvil: copiar, pegar, Alt+Tab… Por la WiFi y, con un PIN, también desde fuera de casa.</p>
+            <p class="stop__small">Viene <b>apagado</b> y cada móvil necesita tu permiso. Mientras alguien controla, un <b>marco amarillo</b> rodea tu pantalla y <b>Ctrl+Alt+Fin</b> lo corta al momento.</p>
+          </div>
+          <img class="shot" src="img/movil-control.png" alt="Controlando un escritorio de ejemplo desde el móvil" width="390" height="844" loading="lazy">
+        </article>
+
+        <article class="stop stop--lila">
+          <div class="stop__text">
+            <span class="stop__num">8</span>
+            <h3>Pídeselo, también con la voz</h3>
+            <p>Un asistente que te explica la app y te prepara botones y rutinas: «una rutina para cuando llegue a casa que abra Spotify y ponga el volumen al 40 %». Toca el micro o el widget y dilo: «Panel, inicia la rutina Valorant».</p>
+            <p class="stop__small">Nunca guarda ni hace nada sin que lo veas y pulses <b>Guardar</b>. Gratis con Ollama (en tu ordenador) o Google Gemini. La voz se entiende en el móvil y el micro solo escucha cuando lo tocas.</p>
+          </div>
+          <img class="shot" src="img/movil-asistente.png" alt="El asistente proponiendo una rutina de ejemplo" width="390" height="844" loading="lazy">
         </article>
       </div>
     </section>
@@ -174,8 +194,21 @@
           <p>No. Solo pueden verla los móviles que tú hayas vinculado con el QR, y mientras alguien mira, la ventana del ordenador y el icono junto al reloj lo dicen con un botón «Cortar». Se puede apagar del todo en la pestaña «Móviles»; ver la pantalla por internet viene apagado de serie.</p>
         </details>
         <details>
+          <summary>¿Pueden controlar mi ordenador sin que lo sepa?</summary>
+          <p>No. Controlar viene <b>apagado</b>: tienes que encenderlo en el ordenador y dar permiso a cada móvil, uno a uno. Solo pueden los móviles vinculados con tu QR, y solo mientras miran la pantalla. Mientras alguien controla, un <b>marco amarillo</b> rodea tu pantalla con el cartel «Controlado desde…» y un botón «Cortar», y <b>Ctrl+Alt+Fin</b> lo corta al momento. Si tocas tu ratón o tu teclado, el móvil se pausa.</p>
+          <p>Desde fuera de casa hace falta además encenderlo aparte y un <b>PIN</b> de 6 cifras cada vez (con 5 fallos, ese móvil queda bloqueado un rato). Ni la voz ni el asistente pueden activarlo. Y lo que Windows protege (el aviso de administrador, la pantalla de bloqueo) no se puede tocar desde el móvil.</p>
+        </details>
+        <details>
+          <summary>¿El asistente es gratis?</summary>
+          <p>Sí. Puedes usar <b>Ollama</b>, que funciona en tu propio ordenador (nada sale de él; necesita unos 3 GB de disco y va mejor con tarjeta gráfica), o <b>Google Gemini</b> con una clave gratuita (tiene un límite al día, y en el plan gratis Google puede usar lo que escribas para mejorar sus productos: no escribas datos personales). Panel Móvil no cobra nada ni usa proveedores de pago.</p>
+        </details>
+        <details>
           <summary>¿Qué puede hacer una rutina?</summary>
           <p>Solo pasos de una lista cerrada: abrir programas, carpetas o webs, esperar a que algo se abra, pulsar un botón o unas teclas concretas, preguntarte o avisarte en el móvil y la música. No puede escribir órdenes, ni borrar o mover archivos, ni cerrar programas, ni saltarse los avisos de seguridad de Windows.</p>
+        </details>
+        <details>
+          <summary>¿Puedo lanzar algo acercando el móvil a una pegatina?</summary>
+          <p>Sí, con la app de Android y una pegatina NFC (NTAG213, 215 o 216). En Accesos, «Editar», toca el acceso o la rutina y pulsa «Grabar en pegatina NFC». Después, al acercar el móvil desbloqueado, se lanza en el ordenador. La pegatina solo guarda el número del acceso, ninguna clave: con otro móvil no hace nada. Las rutinas marcadas como delicadas preguntan «¿Seguro?» antes de empezar.</p>
         </details>
         <details>
           <summary>¿Funciona con datos móviles?</summary>
@@ -183,7 +216,7 @@
         </details>
         <details>
           <summary>¿Es gratis?</summary>
-          <p>Sí. Panel Móvil es gratis y de código abierto, sin anuncios. Las cuentas para usarlo fuera de casa van en el plan gratuito de Supabase.</p>
+          <p>Sí. Panel Móvil es gratis y de código abierto, sin anuncios. Las cuentas para usarlo fuera de casa van en el plan gratuito de Supabase, y el asistente funciona con proveedores gratuitos.</p>
         </details>
         <details>
           <summary>¿Funciona en iPhone?</summary>
@@ -195,7 +228,7 @@
         </details>
         <details>
           <summary>¿Es seguro?</summary>
-          <p>Desde el móvil solo se puede abrir lo que tú hayas guardado como acceso: nunca borrar ni modificar archivos. Cada móvil tiene su propia clave y puedes desvincularlo cuando quieras desde el ordenador. En casa la conexión está pensada para tu red, no para WiFis públicas.</p>
+          <p>Desde el móvil solo se puede abrir lo que tú hayas guardado como acceso: nunca borrar ni modificar archivos. Cada móvil tiene su propia clave y puedes desvincularlo cuando quieras desde el ordenador. En casa, cada orden del móvil va <b>firmada</b>: aunque alguien esté en tu misma WiFi, no puede colar órdenes. Aun así, la WiFi no va cifrada (alguien en tu red podría ver lo que pasa): en una WiFi pública, usa la app «Solo por internet», que va cifrada.</p>
           <p>Fuera de casa hay <b>dos candados</b>: tu cuenta, y la clave que el móvil recibió con el QR. Cada orden va cifrada y firmada con esa clave, así que aunque alguien entrara en tu cuenta, tu ordenador no le haría caso. En el servidor de cuentas solo se guardan tu correo, el nombre de cada ordenador y su última conexión; las órdenes solo pasan por allí, cifradas. El código es abierto: puedes revisarlo en <a href="https://github.com/7victor7305/panel-movil">GitHub</a>.</p>
         </details>
         <details>

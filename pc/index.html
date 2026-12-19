@@ -26,6 +26,13 @@
       <button class="btn btn--danger" type="button" id="watchingCut">Cortar</button>
     </div>
 
+    <!-- Mientras un móvil CONTROLA el ordenador: siempre a la vista, con «Cortar» -->
+    <div class="watching watching--ctl" id="controlling" role="alert" hidden>
+      <span class="watching__eye" aria-hidden="true"></span>
+      <p><b id="controllingText"></b><span>Puede mover el ratón y hacer clic como si estuviera delante. Cortar también con Ctrl+Alt+Fin.</span></p>
+      <button class="btn btn--danger" type="button" id="controllingCut">Cortar</button>
+    </div>
+
     <!-- Rutina en marcha: siempre a la vista, con «Parar» -->
     <div class="rtb" id="rtBanner" role="status" aria-live="polite" hidden>
       <span class="rtb__ic" aria-hidden="true">▸</span>
@@ -45,8 +52,9 @@
 
     <nav class="pc__tabs" role="tablist" aria-label="Secciones">
       <button type="button" class="pc__tab pc__tab--phones" role="tab" id="tabPhones" data-tab="phones" aria-controls="viewPhones" aria-selected="true">Móviles</button>
-      <button type="button" class="pc__tab pc__tab--shortcuts" role="tab" id="tabShortcuts" data-tab="shortcuts" aria-controls="viewShortcuts" aria-selected="false" tabindex="-1">Accesos</button>
+      <button type="button" class="pc__tab pc__tab--shortcuts" role="tab" id="tabShortcuts" data-tab="shortcuts" aria-controls="viewShortcuts" aria-selected="false" tabindex="-1">Accesos<span class="pc__badge" id="pendBadge" hidden></span></button>
       <button type="button" class="pc__tab pc__tab--account" role="tab" id="tabAccount" data-tab="account" aria-controls="viewAccount" aria-selected="false" tabindex="-1">Cuenta</button>
+      <button type="button" class="pc__tab pc__tab--asis" role="tab" id="tabAsis" data-tab="asis" aria-controls="viewAsis" aria-selected="false" tabindex="-1">Asistente</button>
     </nav>
 
     <main class="pc__cols" id="viewPhones" role="tabpanel" aria-labelledby="tabPhones">
@@ -116,12 +124,49 @@
           <span class="cu__switchtext">Permitir ver la pantalla por internet</span>
         </label>
         <p class="cu__foot">Apagado de serie. Por internet se ve a saltos (una imagen cada 1-2 segundos), cifrada como todo lo de fuera de casa, y se corta sola a los 10 minutos si no tocas el móvil.</p>
+        <label class="cu__switch sc-allow sc-allow--ctl">
+          <input type="checkbox" id="controlAllow" role="switch">
+          <span class="cu__track" aria-hidden="true"></span>
+          <span class="cu__switchtext">Permitir controlar este ordenador desde el móvil</span>
+        </label>
+        <p class="cu__foot">Apagado de serie. Con él encendido, los móviles con «Puede controlar» (en la lista de arriba) pueden mover el ratón y hacer clic mientras miran la pantalla, por la WiFi de casa. Verás un marco amarillo alrededor de la pantalla y un cartel con «Cortar»; también corta Ctrl+Alt+Fin. Windows no deja que el móvil toque el aviso de permisos de administrador ni la pantalla de bloqueo.</p>
+
+        <!-- Controlar desde fuera de casa: interruptor aparte + PIN -->
+        <div class="ctl-net">
+          <div class="ctl-pin">
+            <span class="cu__label">PIN de control</span>
+            <p class="ctl-pin__state" id="pinState"></p>
+            <form class="ctl-pin__row" id="pinForm" autocomplete="off" novalidate>
+              <input id="pinNew" class="ctl-pin__in" type="password" inputmode="numeric" maxlength="6" placeholder="6 cifras" aria-label="PIN nuevo de 6 cifras">
+              <button type="submit" class="btn btn--main" id="pinSave">Guardar PIN</button>
+              <button type="button" class="btn" id="pinRemove" hidden>Quitar PIN</button>
+            </form>
+            <p class="ctl-pin__msg" id="pinMsg" role="status"></p>
+            <label class="dev__ctl ctl-pin__local">
+              <input type="checkbox" id="controlPinLocal">Pedir el PIN también por la WiFi de casa
+            </label>
+          </div>
+          <label class="cu__switch sc-allow--ctl ctl-net__switch">
+            <input type="checkbox" id="controlRemote" role="switch">
+            <span class="cu__track" aria-hidden="true"></span>
+            <span class="cu__switchtext">Permitir controlar desde fuera de casa</span>
+          </label>
+          <p class="cu__foot" id="controlRemoteFoot"></p>
+          <div class="ctl-locks" id="ctlLocks" role="alert"></div>
+          <p class="ctl-last" id="ctlLast"></p>
+        </div>
       </section>
     </main>
 
     <!-- Accesos rápidos: a la izquierda como se ven en el móvil, a la derecha el editor -->
     <main class="ac" id="viewShortcuts" role="tabpanel" aria-labelledby="tabShortcuts" hidden>
       <section class="ac__phone" aria-labelledby="hAc">
+        <!-- Rutinas que el asistente preparó desde un móvil: se aprueban aquí (las rutinas solo se crean en el ordenador) -->
+        <div class="pend" id="pendBox" role="region" aria-labelledby="hPend" hidden>
+          <h3 id="hPend">Pendiente de aprobar</h3>
+          <p class="pend__lead">El asistente las preparó desde un móvil. No se guardan ni se hacen hasta que pulsas «Aprobar».</p>
+          <div id="pendList"></div>
+        </div>
         <header class="ac__phonehead">
           <h2 id="hAc">Accesos rápidos</h2>
           <div class="ac__newrow">
@@ -179,6 +224,10 @@
               <datalist id="rtWinList"></datalist>
               <button type="button" class="btn ac__small" id="rtAdd">Añadir</button>
             </div>
+          </div>
+          <div class="field rt-trig">
+            <label class="rt-trig__check"><input type="checkbox" id="rtDanger"> <span>Rutina delicada: pedir confirmación en el móvil antes de empezar</span></label>
+            <p class="rs__hint">Aunque la lances con un toque o desde una pegatina NFC, el móvil preguntará «¿Seguro?» y sin tu «Sí» no se hace nada.</p>
           </div>
           <div class="field rt-trig">
             <label class="rt-trig__check"><input type="checkbox" id="rtTrigOn"> <span>Proponérmela cuando se abra un programa</span></label>
@@ -377,6 +426,71 @@
         <p class="cu__foot">Desde fuera, cada orden va cifrada y firmada con la clave que el móvil recibió con el QR: aunque alguien entrara en tu cuenta, este ordenador no le haría caso.</p>
       </section>
     </main>
+
+    <!-- Asistente de IA: el chat y qué proveedor usa (las claves se guardan cifradas aquí y nunca van al móvil) -->
+    <main class="pc__cols asp" id="viewAsis" role="tabpanel" aria-labelledby="tabAsis" hidden>
+      <section class="pc__card asp__chat" aria-labelledby="hAsChat">
+        <h2 id="hAsChat">Chat</h2>
+        <div id="aspChat"></div>
+      </section>
+
+      <section class="pc__card asp__set" aria-labelledby="hAsProv">
+        <h2 id="hAsProv">Proveedor</h2>
+        <p class="pc__lead">Quién piensa las respuestas. Lo que propone el asistente <b>nunca se guarda</b> hasta que pulsas «Guardar».</p>
+        <div class="asp__cards" role="radiogroup" aria-label="Proveedor">
+          <button type="button" class="asp__card" role="radio" data-prov="ollama" aria-checked="false">
+            <b>Ollama</b><span>gratis · en tu ordenador</span><em class="asp__st" id="aspStOllama"></em>
+          </button>
+          <button type="button" class="asp__card" role="radio" data-prov="gemini" aria-checked="false">
+            <b>Gemini</b><span>gratis con límites · en la nube de Google</span><em class="asp__st" id="aspStGemini"></em>
+          </button>
+        </div>
+        <button type="button" class="cu__link" id="aspNone" hidden>No usar el asistente</button>
+
+        <!-- Ollama: instalar, abrir, descargar el modelo -->
+        <div class="asp__det" id="aspOllama" hidden>
+          <p class="asp__why">Funciona <b>sin internet</b> y nada sale de tu ordenador. Usa la tarjeta gráfica solo mientras contesta y la deja libre 1 minuto después.</p>
+          <ol class="asp__steps">
+            <li id="aspO1"><span>Instala Ollama: <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a> › «Download for Windows» y abre <b>OllamaSetup.exe</b> (no pide permisos de administrador).</span></li>
+            <li id="aspO2"><span>Ábrelo: se queda junto al reloj.</span> <button type="button" class="btn ac__small" id="aspOpen">Abrir Ollama</button></li>
+            <li id="aspO3"><span>Descarga el modelo <b id="aspModel">qwen3:4b</b> (<span id="aspSize">2,5 GB</span>, una sola vez).</span> <button type="button" class="btn ac__small" id="aspPull">Descargar modelo</button>
+              <div class="asp__bar" id="aspBar" hidden><span id="aspBarFill"></span></div><small class="asp__barTxt" id="aspBarTxt"></small>
+            </li>
+          </ol>
+          <label class="asp__check"><input type="checkbox" id="aspNoGpu"> <span>No usar la tarjeta gráfica (más lento, pero no molesta a los juegos)</span></label>
+          <button type="button" class="btn" id="aspTestO">Probar</button>
+        </div>
+
+        <!-- Gemini: la clave de Google AI Studio -->
+        <div class="asp__det" id="aspGemini" hidden>
+          <p class="asp__warn" role="note">En el plan gratis, Google puede usar lo que escribas para mejorar sus productos. No escribas datos personales.</p>
+          <ol class="asp__steps">
+            <li><span>Entra en <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com</a> con tu cuenta de Google.</span></li>
+            <li><span>Pulsa <b>«Create API key»</b> y cópiala.</span></li>
+            <li><span>Pégala aquí y pulsa «Guardar». Se guarda cifrada por Windows en este ordenador y nunca va al móvil.</span></li>
+          </ol>
+          <form class="asp__key" id="aspKeyForm" autocomplete="off" novalidate>
+            <input type="password" id="aspKey" placeholder="Pega aquí la clave (AIza…)" spellcheck="false" autocomplete="off" maxlength="200" aria-label="Clave de Gemini">
+            <button type="submit" class="btn btn--main ac__small">Guardar</button>
+          </form>
+          <p class="asp__keyOk" id="aspKeyOk" hidden>Clave guardada: <b id="aspLast4"></b></p>
+          <div class="asp__row">
+            <button type="button" class="btn" id="aspTestG">Probar</button>
+            <button type="button" class="btn" id="aspKeyDel">Quitar clave</button>
+          </div>
+          <p class="cu__foot">Modelo <b id="aspGModel">gemini-3.5-flash-lite</b>. Si se acaba el cupo gratis del día, vuelve a funcionar al día siguiente.</p>
+        </div>
+
+        <p class="asp__msg" id="aspMsg" role="status" aria-live="polite"></p>
+
+        <h3 class="cu__h3">Límites</h3>
+        <form class="asp__lim" id="aspLimForm" novalidate>
+          <label>Preguntas por minuto <input type="number" id="aspPerMin" min="1" max="30" step="1"></label>
+          <label>Caracteres por mensaje <input type="number" id="aspMax" min="200" max="4000" step="100"></label>
+          <button type="submit" class="btn ac__small">Guardar</button>
+        </form>
+      </section>
+    </main>
   </div>
 
   <dialog class="ac__apps" id="appsDialog" aria-labelledby="hApps">
@@ -396,5 +510,7 @@
   <script src="/pc/accesos.js"></script>
   <script src="/pc/rutinas.js"></script>
   <script src="/pc/cuenta.js"></script>
+  <script src="/asis-chat.js"></script>
+  <script src="/pc/asistente.js"></script>
 </body>
 </html>

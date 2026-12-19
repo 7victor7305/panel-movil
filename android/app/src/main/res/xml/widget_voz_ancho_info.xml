@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget 2 × 1 (VozWidgetAncho): micro + nombre del ordenador. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp" android:minHeight="40dp"
+    android:targetCellWidth="2" android:targetCellHeight="1"
+    android:resizeMode="horizontal" android:updatePeriodMillis="0"
+    android:initialLayout="@layout/widget_voz_ancho" android:previewLayout="@layout/widget_voz_ancho"
+    android:previewImage="@mipmap/ic_shortcut_voz"
+    android:description="@string/widget_voz_ancho_desc"
+    android:configure="es.panelmovil.app.VozWidgetConfig"
+    android:widgetFeatures="reconfigurable"
+    android:widgetCategory="home_screen" />
