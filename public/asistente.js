@@ -5,12 +5,21 @@
   const $ = (id) => document.getElementById(id);
   const chat = window.AsisChat($('aChat'), { send: (o) => P.send(o), on: (t, fn) => P.on(t, fn) });
 
-  $('openAsistente').addEventListener('click', () => {
-    P.show('asistente');
-    P.openLayer(() => P.show('panel'));
+  function openAsis() {
+    if (P.screen !== 'asistente') {
+      P.show('asistente');
+      P.openLayer(() => P.show('panel'));
+    }
     chat.refresh();
-  });
+  }
+  $('openAsistente').addEventListener('click', openAsis);
   $('aBack').addEventListener('click', () => P.closeLayer());
   // Tras reconectar, se vuelve a preguntar si está listo
   P.on('ready', () => { if (P.screen === 'asistente') chat.refresh(); });
+
+  // Lo dicho por voz que no es una orden directa (public/voz.js): se abre el chat y va como si se hubiera escrito
+  P.voiceAsk = (text) => {
+    openAsis();
+    return chat.ask(text);
+  };
 })();

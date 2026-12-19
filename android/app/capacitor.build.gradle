@@ -8,7 +8,9 @@ android {
 }
 
 dependencies {
+    implementation project(':capacitor-community-text-to-speech')
     implementation project(':capacitor-app')
+    implementation project(':capgo-capacitor-speech-recognition')
 
 }
 

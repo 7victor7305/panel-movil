@@ -326,6 +326,31 @@ async function handleAuthed(ws, msg, ip) {
       if (msg.via === 'nfc') console.log('  ▶ Orden desde una pegatina NFC (enlace panelmovil://ejecutar)');
       return send(ws, { type: 'run_result', id: msg.id, ...(await runShortcut(msg.id, phoneOrigin(ws))) });
 
+    // ---------- Voz: el móvil ya ha entendido la frase y solo manda la orden (nunca el audio ni lo dicho) ----------
+    // Lo mismo que tocar un botón: un acceso o una rutina que ya existen (las delicadas preguntan igual), o la música.
+    case 'voz_run': {
+      const dev = pairing.find(ws.deviceId);
+      const id = String(msg.id || '');
+      console.log(`  🎙 Orden por voz desde el móvil «${dev ? dev.name : 'Móvil'}»`);
+      if (msg.kind === 'rutina') {
+        const r = rutinas.get(id);
+        if (!r) return send(ws, { type: 'run_result', id, voz: true, rutina: true, ok: false, message: 'Esa rutina ya no existe.' });
+        return send(ws, { type: 'run_result', id, voz: true, rutina: true, name: r.name, ...(await rutinas.start(id, phoneOrigin(ws))) });
+      }
+      return send(ws, { type: 'run_result', id, voz: true, ...(await runShortcut(id, phoneOrigin(ws))) });
+    }
+    case 'voz_musica': {
+      const accion = ['pausar', 'seguir', 'siguiente', 'anterior', 'subir', 'bajar', 'volumen'].includes(msg.accion) ? msg.accion : null;
+      const nivel = Number(msg.nivel);
+      if (!accion || (accion === 'volumen' && !(Number.isInteger(nivel) && nivel >= 0 && nivel <= 100))) {
+        return send(ws, { type: 'voz_result', ok: false, message: 'Esa orden de música no la entiendo.' });
+      }
+      const dev = pairing.find(ws.deviceId);
+      console.log(`  🎙 Música por voz desde el móvil «${dev ? dev.name : 'Móvil'}»`);
+      const r = await rutinas.musicNow({ accion, nivel });
+      return send(ws, { type: 'voz_result', ok: !r.fail, message: r.fail || '' });
+    }
+
     // ---------- Rutinas: el móvil solo las ve, las lanza (con «run»), contesta y para ----------
     case 'rutinas_get':
       return send(ws, { type: 'rutinas', list: rutinas.summary() });

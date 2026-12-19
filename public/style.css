@@ -897,3 +897,69 @@ body.kb-open .c-float, body.kb-open .s-exit, body.kb-open .status { display: non
 .as__prov { white-space: nowrap; }
 .as__tile .tile__name { text-align: left; }
 .as__tile { justify-content: flex-start; }
+
+/* =====================================================================
+   Voz (lila, el color del asistente): micro del panel, del asistente y hoja «Te escucho»
+   ===================================================================== */
+.vz-mic {
+  flex: none; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%;
+  background: var(--panel); border: 2px solid var(--lila); color: var(--lila); touch-action: manipulation;
+}
+.vz-mic:active { background: var(--lila); color: var(--ink); }
+.top__row .vz-mic { margin-left: auto; }
+.vz-big { display: flex; align-items: center; gap: .9rem; margin: 0 0 1rem; padding: .8rem 1rem; border-radius: 1.4rem; background: var(--panel); border: 2px solid var(--borde); border-left: 8px solid var(--lila); }
+.vz-mic--big { width: 4.4rem; height: 4.4rem; background: var(--lila); color: var(--ink); border: 0; box-shadow: 0 0 0 6px rgba(180, 140, 255, .18); }
+.vz-big__t { display: grid; gap: .15rem; min-width: 0; }
+.vz-big__t b { font-size: 1.1rem; font-weight: 850; overflow-wrap: anywhere; }
+.vz-big__t small { color: var(--apagado); }
+
+.vz { z-index: 38; }
+.vz__panel { border-top: 5px solid var(--lila); text-align: center; }
+.vz__head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; text-align: left; }
+.vz__head h2 { margin: 0; }
+.vz__gear { flex: none; display: grid; place-items: center; width: 2.8rem; height: 2.8rem; border-radius: 50%; border: 2px solid var(--borde); background: transparent; color: var(--apagado); }
+.vz__orb { position: relative; display: grid; place-items: center; width: 8.5rem; height: 8.5rem; margin: 1.2rem auto .6rem; }
+.vz__mic { position: relative; z-index: 1; display: grid; place-items: center; width: 6rem; height: 6rem; border-radius: 50%; background: var(--lila); color: var(--ink); }
+.vz__wave { position: absolute; inset: 1.25rem; border-radius: 50%; border: 3px solid var(--lila); opacity: 0; }
+.vz[data-mode="listen"] .vz__wave { animation: vz-onda 1.6s ease-out infinite; }
+.vz[data-mode="listen"] .vz__wave + .vz__wave { animation-delay: .8s; }
+@keyframes vz-onda { from { transform: scale(1); opacity: .9; } to { transform: scale(1.55); opacity: 0; } }
+.vz[data-mode="think"] .vz__mic, .vz[data-mode="done"] .vz__mic { background: var(--panel); color: var(--lila); border: 3px solid var(--lila); }
+.vz[data-mode="think"] .vz__mic { animation: vz-latido 1.2s ease-in-out infinite; }
+@keyframes vz-latido { 50% { transform: scale(.92); } }
+/* Cuenta atrás: anillo que se vacía en 3 s y el número encima */
+.vz__count { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; font-size: 2.8rem; font-weight: 900; color: var(--ink); pointer-events: none; }
+.vz[data-mode="count"] .vz__mic svg { opacity: 0; }
+.vz__orb.is-counting::before {
+  content: ""; position: absolute; inset: .2rem; border-radius: 50%;
+  background: conic-gradient(var(--lila) var(--p, 100%), transparent 0);
+  -webkit-mask: radial-gradient(circle, transparent 3.15rem, #000 3.2rem); mask: radial-gradient(circle, transparent 3.15rem, #000 3.2rem);
+  animation: vz-anillo 3s linear forwards;
+}
+@property --p { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+@keyframes vz-anillo { to { --p: 0%; } }
+.vz__said { margin: .4rem 0 .3rem; font-size: 1.55rem; font-weight: 850; line-height: 1.2; overflow-wrap: anywhere; }
+.vz__said.is-live { color: var(--lila); min-height: 1.9rem; }
+.vz__said:not(.is-live):not(:empty)::before { content: "«"; }
+.vz__said:not(.is-live):not(:empty)::after { content: "»"; }
+.vz__text { margin: 0 0 1.1rem; color: var(--apagado); font-size: 1.05rem; line-height: 1.4; }
+.vz[data-mode="count"] .vz__text, .vz[data-mode="done"] .vz__text { color: var(--texto); font-weight: 700; font-size: 1.15rem; }
+.vz__opts { display: grid; gap: .6rem; margin-bottom: .6rem; }
+.vz__opts:empty { display: none; }
+.vz__acts { display: grid; gap: .6rem; }
+.btn--stop { background: var(--lila); border-color: var(--lila); color: var(--ink); min-height: 3.6rem; font-size: 1.15rem; }
+.vz__cancel { background: var(--coral); border-color: var(--coral); }
+.vz__steps { margin: -.4rem 0 1rem; text-align: left; }
+.vz__ol { margin: 0; padding-left: 1.3rem; line-height: 1.5; }
+.vz__ol li { margin-bottom: .35rem; }
+.vz__cfg { text-align: left; }
+.vz__select { width: 100%; min-height: 3.2rem; padding: 0 .9rem; border-radius: 1rem; border: 2px solid var(--borde); background: var(--noche); color: var(--texto); font: inherit; font-size: 1rem; }
+.vz__check { display: flex; gap: .8rem; align-items: flex-start; margin-bottom: 1rem; }
+.vz__check input { flex: none; width: 1.5rem; height: 1.5rem; margin-top: .1rem; accent-color: var(--lila); }
+.vz__check span { display: grid; gap: .2rem; }
+.vz__check small { color: var(--apagado); line-height: 1.35; }
+.vz__note { margin: 0 0 1rem; padding: .8rem 1rem; border-radius: 1rem; background: var(--noche); color: var(--apagado); font-size: .92rem; line-height: 1.4; }
+@media (prefers-reduced-motion: reduce) {
+  .vz[data-mode="listen"] .vz__wave { animation: none; opacity: .6; }
+  .vz[data-mode="think"] .vz__mic { animation: none; }
+}

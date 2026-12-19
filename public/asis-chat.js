@@ -1,6 +1,6 @@
 // Chat del asistente: el MISMO en el móvil (public/asistente.js) y en la ventana del ordenador (pc/asistente.js).
 // Solo pinta y manda mensajes (asis_*): quien llama al proveedor, valida y guarda es el ordenador (lib/asistente.js).
-// AsisChat(root, { send, on }) → { refresh() }.  AsisChat.rutinaBody(view) pinta los pasos de una rutina
+// AsisChat(root, { send, on }) → { refresh(), ask(texto), ready }.  AsisChat.rutinaBody(view) pinta los pasos de una rutina
 // (también lo usa «Pendiente de aprobar» en la pestaña «Accesos» del ordenador).
 window.AsisChat = (root, link) => {
   const I = window.PanelIcons;
@@ -78,10 +78,10 @@ window.AsisChat = (root, link) => {
 
   function ask(text) {
     text = String(text || '').trim();
-    if (!text || pending || !(info && info.ready)) return;
-    if (text.length > maxChars) { bubble('err', `Es demasiado largo: como mucho ${maxChars} caracteres.`); return; }
+    if (!text || pending || !(info && info.ready)) return null;
+    if (text.length > maxChars) { bubble('err', `Es demasiado largo: como mucho ${maxChars} caracteres.`); return null; }
     const reqId = ++reqSeq;
-    if (!link.send({ type: 'asis_ask', reqId, convId, text })) { bubble('err', 'Sin conexión con el ordenador.'); return; }
+    if (!link.send({ type: 'asis_ask', reqId, convId, text })) { bubble('err', 'Sin conexión con el ordenador.'); return null; }
     histBox.hidden = true;
     bubble('me', text);
     const el = bubble('bot', '');
@@ -92,6 +92,7 @@ window.AsisChat = (root, link) => {
     input.placeholder = 'Escribe aquí…';
     grow();
     sync();
+    return reqId;
   }
   function finish(m) {
     if (!pending) return;
@@ -229,7 +230,8 @@ window.AsisChat = (root, link) => {
     sync();
   });
   sync();
-  return { refresh: () => link.send({ type: 'asis_info' }) };
+  // ask(texto) lo usa también la voz (public/voz.js): como si se hubiera escrito; devuelve el reqId o null
+  return { refresh: () => link.send({ type: 'asis_info' }), ask, get ready() { return !!(info && info.ready) && !pending; } };
 };
 window.AsisChat.COLORS = { coral: '#ff5c4d', cielo: '#47c2ff', sol: '#ffc629', menta: '#3fe0a0', lila: '#b48cff', rosa: '#ff7ac6' };
 // Pasos de una rutina en sencillo; si es un cambio, lo nuevo en verde y lo quitado tachado

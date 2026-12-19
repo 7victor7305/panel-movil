@@ -67,4 +67,16 @@
     <!-- Pegatinas NFC: leer y grabar el enlace de un acceso (si el móvil no tiene NFC, la app funciona igual) -->
     <uses-permission android:name="android.permission.NFC" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
+    <!-- Voz: el micrófono solo se usa mientras se toca el micro (nunca en segundo plano) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <!-- Android 11+: para poder usar el reconocedor de voz y la voz en español instalados en el móvil -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 </manifest>
