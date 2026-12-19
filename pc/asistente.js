@@ -55,14 +55,29 @@
     $('aspBarFill').style.width = p ? p.pct + '%' : '0';
   }
 
-  PC.on('asis_settings', (m) => { st = m; render(); chat.refresh(); });
+  // Tras «Abrir Ollama»: se pregunta cada 2 s hasta que conteste (como mucho 40 s) y se dice cómo ha ido
+  let opening = 0;
+  function waitOllama() {
+    opening = Date.now();
+    const tick = () => {
+      if (!opening) return;
+      if (Date.now() - opening > 40 * 1000) { opening = 0; msg('Ollama no arranca. Ábrelo desde el menú Inicio («Ollama») y espera a ver su icono junto al reloj.', 'bad'); return; }
+      PC.send({ type: 'asis_settings_get' });
+      setTimeout(tick, 2000);
+    };
+    setTimeout(tick, 1500);
+  }
+  PC.on('asis_settings', (m) => {
+    st = m; render(); chat.refresh();
+    if (opening && m.ollama.running) { opening = 0; msg(m.ollama.model ? 'Ollama abierto ✓ Ya puedes usar el asistente.' : 'Ollama abierto ✓ Ahora pulsa «Descargar modelo».', 'ok'); }
+  });
   PC.on('asis_pull', (m) => { if (st) st.ollama.pulling = m.pulling; pullBar(m.pulling); if (!m.pulling) PC.send({ type: 'asis_settings_get' }); });
   PC.on('asis_result', (m) => {
     const btn = busy[m.reqId];
     if (btn) { btn.disabled = false; delete busy[m.reqId]; }
     if (m.request === 'asis_key' && m.ok) { $('aspKey').value = ''; msg('Clave guardada (cifrada). Pulsa «Probar» para comprobarla.', 'ok'); return; }
     if (m.request === 'asis_key_remove') { msg('Clave quitada de este ordenador.', 'ok'); return; }
-    if (m.request === 'asis_open_ollama' && m.ok) { msg('Abriendo Ollama…', 'ok'); setTimeout(() => PC.send({ type: 'asis_settings_get' }), 3000); return; }
+    if (m.request === 'asis_open_ollama' && m.ok) { msg('Abriendo Ollama… (tarda unos segundos)'); waitOllama(); return; }
     if (m.request === 'asis_limits' && m.ok) { msg('Límites guardados.', 'ok'); return; }
     if (m.request === 'asis_pull' && m.ok) { msg('Modelo descargado. Ya puedes usar el asistente.', 'ok'); return; }
     if (m.message) msg(m.message, m.ok ? 'ok' : 'bad');
