@@ -438,7 +438,7 @@ wss.on('connection', (ws, req) => {
     // --- Aún sin identificar: solo emparejar o reconectar ---
     if (!ws.authed) {
       if (msg.type === 'pair') {
-        const device = pairing.pair(msg.code, msg.device, msg.replaces, nonce);
+        const device = pairing.pair(msg.proof, msg.device, msg.replaces, nonce);
         if (!device) {
           console.log(`  ✖ Código QR no válido o caducado (${from})`);
           return send(ws, { type: 'auth_fail', reason: 'bad_code' });
@@ -446,8 +446,12 @@ wss.on('connection', (ws, req) => {
         lastPaired = device.name;
         addressChanged = false;
         console.log(`  ✔ Móvil emparejado: ${device.name} (${from})`);
-        send(ws, { type: 'paired', deviceId: device.id, secret: device.secret });
-        return authorize(ws, device);
+        // La clave va cifrada con el código del QR (que no ha viajado): quien escuche la WiFi no la ve.
+        send(ws, { type: 'paired', deviceId: device.id, box: device.box });
+        const saved = pairing.find(device.id);
+        ws.sessKey = pairing.sessionKey(saved, nonce, 'pair'); // por si manda algo por esta misma conexión
+        ws.lastSq = 0;
+        return authorize(ws, saved);
       }
       if (msg.type === 'resume') {
         const device = pairing.find(String(msg.deviceId));
@@ -461,6 +465,8 @@ wss.on('connection', (ws, req) => {
         pending = null;
         if (pairing.find(device.id) && pairing.safeEqual(String(msg.proof), pairing.proofFor(device, 'phone', nonce, cnonce))) {
           console.log(`  ✔ Móvil conectado: ${device.name} (${from})`);
+          ws.sessKey = pairing.sessionKey(device, nonce, cnonce);
+          ws.lastSq = 0;
           return authorize(ws, device);
         }
         return send(ws, { type: 'auth_fail', reason: 'unpaired' });
@@ -468,7 +474,20 @@ wss.on('connection', (ws, req) => {
       return;
     }
 
-    handlePhone(ws, msg, from);
+    // --- Ya identificado: cada orden va firmada con la clave de esta conexión y un contador que solo sube ---
+    // { sq, m: "<orden en JSON>", sg: HMAC(clave de sesión, "sq|m") }. Así, aunque alguien en la misma WiFi
+    // se meta en medio de la conexión, no puede colar ni repetir órdenes. Lo que no cumple, se tira.
+    const sq = msg.sq;
+    if (!ws.sessKey || !Number.isSafeInteger(sq) || sq <= ws.lastSq || typeof msg.m !== 'string' || typeof msg.sg !== 'string'
+      || !pairing.safeEqual(msg.sg, pairing.hmac(ws.sessKey, `${sq}|${msg.m}`))) {
+      if (!ws.warnedUnsigned) { ws.warnedUnsigned = true; console.log(`  ✖ Orden sin firma válida desde ${from}: tirada (¿app antigua? hay que instalar la 1.0)`); }
+      return;
+    }
+    ws.lastSq = sq;
+    let inner;
+    try { inner = JSON.parse(msg.m); } catch { return; }
+    if (!inner || typeof inner.type !== 'string') return;
+    handlePhone(ws, inner, from);
   });
 });
 
