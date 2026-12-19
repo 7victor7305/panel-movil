@@ -461,6 +461,7 @@
     cfg = { nombre: name || DEF.nombre, lang: LANGS.some(([v]) => v === lang) ? lang : DEF.lang, tts: $('vzTts').checked, countdown: $('vzCountdown').checked };
     saveCfg();
     paintMics();
+    syncWidget();
   }
   ['vzName', 'vzLang', 'vzTts', 'vzCountdown'].forEach((id) => $(id).addEventListener('change', readCfg));
   $('vzGear').addEventListener('click', showCfg);
@@ -491,6 +492,34 @@
   big.hidden = !AVAILABLE;
   small.addEventListener('click', open);
   $('vozMicBig').addEventListener('click', open);
+
+  // ---------- Widget «Hablar» y atajo del icono (solo en la app) ----------
+  // panelmovil://voz?pc=<id>: va a ese ordenador (o al último usado) y SOLO enciende el micro.
+  // Nunca ejecuta nada por sí mismo: lo que se diga pasa por lo mismo que al tocar el micro.
+  P.vozFromLink = async (url) => {
+    if (!AVAILABLE) return;
+    const m = /[?&]pc=([^&#]*)/i.exec(String(url || ''));
+    const pc = m && /^[0-9a-f]{16}$/.test(m[1]) ? m[1] : null;
+    if (document.hidden) await waitFor(() => !document.hidden, 2000); // viene de segundo plano
+    const known = pc && P.computers.find((c) => c.id === pc);
+    if (pc && !known && P.toast) P.toast('Ese ordenador ya no está en este móvil: hablo con el último que usaste.', 'bad');
+    const target = known ? pc : P.currentId;
+    if (target && (P.currentId !== target || ['welcome', 'computers'].includes(P.screen))) P.select(target);
+    if (!sheet.hidden) { if (mode !== 'listen') listen(session); return; }
+    open();
+  };
+  // Lo que enseña el widget (solo ids y nombres, nunca claves) y el atajo «Hablar con <nombre>»
+  let widgetTimer = null;
+  function syncWidget() {
+    const w = plugin('PanelWidget');
+    if (!w || !P.native) return;
+    clearTimeout(widgetTimer);
+    widgetTimer = setTimeout(() => {
+      w.update({ computers: P.computers.map((c) => ({ id: c.id, name: c.name })), current: P.currentId || '', nombre: cfg.nombre }).catch(() => {});
+    }, 300);
+  }
+  P.on('computers', syncWidget);
+  syncWidget();
 
   P.voz = {
     available: AVAILABLE,

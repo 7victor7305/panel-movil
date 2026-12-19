@@ -45,6 +45,35 @@
                 <data android:scheme="panelmovil" android:host="ejecutar" />
             </intent-filter>
 
+            <!-- panelmovil://voz?pc=<ordenador> abre la app escuchando (widget y atajo «Hablar con…»). Solo enciende el micro -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="panelmovil" android:host="voz" />
+            </intent-filter>
+
+        </activity>
+
+        <!-- Widget «Hablar» de la pantalla de inicio: 1 × 1 y 2 × 1 (VozWidget.java) -->
+        <receiver android:name=".VozWidget" android:label="Hablar" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_voz_info" />
+        </receiver>
+        <receiver android:name=".VozWidgetAncho" android:label="Hablar con tu ordenador" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_voz_ancho_info" />
+        </receiver>
+        <!-- Al poner el widget: con qué ordenador hablará (si hay varios) -->
+        <activity android:name=".VozWidgetConfig" android:exported="true" android:label="Widget Hablar"
+            android:theme="@style/PanelWidgetConfig" android:excludeFromRecents="true" android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
         </activity>
 
         <provider

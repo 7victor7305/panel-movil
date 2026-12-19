@@ -462,6 +462,7 @@
   // ---------- Enlaces propios al abrir la app ----------
   //   panelmovil://pair?...         emparejar
   //   panelmovil://ejecutar?id=...  lanzar un acceso o rutina (pegatinas NFC, public/nfc.js)
+  //   panelmovil://voz?pc=...       abrir escuchando (widget «Hablar» y atajo del icono, public/voz.js)
   const App = P.native && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
   if (App) {
     let last = null;
@@ -475,6 +476,11 @@
         // Con la app cerrada, el aviso puede llegar antes de que cargue nfc.js: entonces se espera a que cargue
         if (P.runFromLink) return P.runFromLink(url);
         return window.addEventListener('DOMContentLoaded', () => { if (P.runFromLink) P.runFromLink(url); }, { once: true });
+      }
+      if (/^panelmovil:\/\/voz/i.test(url)) { // el widget se puede tocar muchas veces: como las pegatinas
+        last = url;
+        if (P.vozFromLink) return P.vozFromLink(url);
+        return window.addEventListener('DOMContentLoaded', () => { if (P.vozFromLink) P.vozFromLink(url); }, { once: true });
       }
       if (url === last) return;
       last = url;

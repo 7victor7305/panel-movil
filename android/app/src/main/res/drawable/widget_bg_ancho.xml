@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tarjeta con franja lila a la izquierda, como las de la app -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/pm_lila" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+    <item android:left="7dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/pm_noche" />
+            <stroke android:width="2dp" android:color="@color/pm_borde" />
+            <corners android:radius="22dp" />
+        </shape>
+    </item>
+</layer-list>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget 2 × 1: micro + nombre del asistente y del ordenador -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:gravity="center_vertical"
+    android:paddingStart="15dp" android:paddingEnd="10dp" android:background="@drawable/widget_bg_ancho">
+    <FrameLayout android:layout_width="44dp" android:layout_height="44dp" android:background="@drawable/widget_circle">
+        <ImageView android:layout_width="25dp" android:layout_height="25dp" android:layout_gravity="center"
+            android:src="@drawable/ic_voz_mic" android:contentDescription="@null" />
+    </FrameLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:layout_marginStart="10dp" android:orientation="vertical">
+        <TextView android:id="@+id/widget_name"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Panel" android:textColor="@color/pm_texto" android:textSize="16sp" android:textStyle="bold"
+            android:fontFamily="sans-serif-condensed" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/widget_pc"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Tu ordenador" android:textColor="@color/pm_apagado" android:textSize="12sp"
+            android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+</LinearLayout>

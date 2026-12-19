@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget 1 × 1 (VozWidget). Al ponerlo se pregunta con qué ordenador si hay varios (VozWidgetConfig). -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="40dp" android:minHeight="40dp"
+    android:targetCellWidth="1" android:targetCellHeight="1"
+    android:resizeMode="none" android:updatePeriodMillis="0"
+    android:initialLayout="@layout/widget_voz" android:previewLayout="@layout/widget_voz"
+    android:previewImage="@mipmap/ic_shortcut_voz"
+    android:description="@string/widget_voz_desc"
+    android:configure="es.panelmovil.app.VozWidgetConfig"
+    android:widgetFeatures="reconfigurable"
+    android:widgetCategory="home_screen" />
